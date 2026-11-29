@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-company"
+version = "0.1.0"
+description = "GitHub-native coordination for a human CEO and an accountable multi-agent engineering team"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "MIT"}
+authors = [{name = "Agent Company contributors"}]
+dependencies = []
+
+[project.scripts]
+agent-company = "agent_company.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_company*"]
+
+[project.urls]
+Repository = "https://github.com/azl0724/agent-company"
+Issues = "https://github.com/azl0724/agent-company/issues"

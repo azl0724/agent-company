@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "repository": "azl0724/agent-company",
+  "trusted_github_actors": ["azl0724"],
+  "review_model": "gpt-6.2-astra",
+  "review_reasoning_effort": "max",
+  "max_active_implementation_tasks": 3,
+  "adapters": {
+    "ceo": {"kind": "unconfigured"},
+    "cto": {"kind": "unconfigured"},
+    "muse": {"kind": "unconfigured"},
+    "dots": {"kind": "unconfigured"},
+    "astra_review": {"kind": "unconfigured"},
+    "codex": {"kind": "unconfigured"},
+    "deepseek": {"kind": "unconfigured"}
+  }
+}

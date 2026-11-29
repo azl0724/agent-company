@@ -1,0 +1,6 @@
+# Routing ownership is not an Astra 6.2 max review attestation.
+# The repository owner handles initial integration and explicit role setup.
+* @azl0724
+/.github/ @azl0724
+/company.json @azl0724
+/agent_company/ @azl0724

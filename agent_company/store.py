@@ -1,0 +1,371 @@
+"""Durable, leased SQLite inbox/outbox. No network or command execution.
+
+``delivered`` means the configured adapter acknowledged delivery. It never
+means a development task, review, CI check, merge, or release is complete.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import sqlite3
+import time
+from contextlib import contextmanager
+from typing import Any, Callable, Iterator
+from uuid import uuid4
+
+from .protocol import ProtocolError, canonical_json, validate_message
+
+
+class StoreError(ValueError):
+    """Invalid queue operation or a lost/expired lease."""
+
+
+class DuplicateMessageConflict(StoreError):
+    """A message ID was reused for a different immutable envelope."""
+
+
+def _text(value: Any, field: str, limit: int = 192) -> str:
+    if type(value) is not str or not value.strip() or len(value) > limit:
+        raise StoreError(f"{field} must be a nonempty string of at most {limit} characters")
+    return value
+
+
+def _duration(value: Any, field: str, *, zero_allowed: bool = False) -> float:
+    if type(value) not in {float, int} or not math.isfinite(value):
+        raise StoreError(f"{field} must be a finite number")
+    if value < 0 or (value == 0 and not zero_allowed) or value > 86_400:
+        raise StoreError(f"{field} is outside the allowed duration range")
+    return float(value)
+
+
+def _repository(value: Any) -> str:
+    """Reuse the protocol's repository validation, without another grammar."""
+    try:
+        validate_message({
+            "schema_version": 1, "message_id": "queue:repository:validation",
+            "repository": value, "correlation_id": "queue:repository",
+            "kind": "task.request", "source_role": "cto", "target_role": "dots",
+            "payload": {},
+        })
+    except ProtocolError as exc:
+        raise StoreError("queue repository must be a valid owner/name") from exc
+    return value.casefold()
+
+
+def _manual_review_event(value: dict[str, Any]) -> bool:
+    """Recognize the normalizer's stable manual-review identity, not a role claim."""
+    payload = value["payload"]
+    command = payload.get("command")
+    if (value["kind"] != "review.request" or value["source_role"] != "muse"
+            or value["target_role"] != "dots" or type(command) is not str
+            or command not in {"/company review", "/company architecture"}):
+        return False
+    comment_id = payload.get("comment_id")
+    if type(comment_id) is not int or comment_id <= 0:
+        return False
+    review_type = "architecture" if command == "/company architecture" else "code"
+    identity = f"github:{value['repository']}:comment:{comment_id}:{command.split()[-1]}"
+    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
+    return (value["message_id"] == "gh-" + digest
+            and value.get("causation_id") == "github-request:" + digest
+            and payload.get("review_type") == review_type)
+
+
+def _manual_review_replay(stored_body: str, incoming: dict[str, Any]) -> bool:
+    if not _manual_review_event(incoming):
+        return False
+    try:
+        original = validate_message(json.loads(stored_body))
+    except (ValueError, RecursionError):
+        return False
+    if not _manual_review_event(original):
+        return False
+    # Compare serialized JSON so boolean/integer changes cannot compare equal.
+    # This is a temporary comparison copy; the original body is never updated.
+    comparison = dict(incoming)
+    comparison["payload"] = dict(incoming["payload"], head_sha=original["payload"]["head_sha"])
+    return canonical_json(comparison) == canonical_json(original)
+
+
+class SQLiteStore:
+    """Use one instance/connection per worker thread or process.
+
+    Lease fencing requires the token returned by ``claim``. For ``ack``, copy
+    the adapter receipt and add its ``lease_token``; for ``fail``/``block``,
+    supply the keyword argument. Restarting with the same worker name cannot
+    acknowledge an older lease.
+
+    A database is permanently bound to one case-insensitive repository. Pass
+    the configured repository on construction (or call bind_repository before
+    use). An otherwise empty unconfigured database binds on its first put.
+    """
+
+    def __init__(self, dbpath: str | os.PathLike[str], *, repository: str | None = None,
+                 clock: Callable[[], float] = time.time):
+        self.clock = clock
+        self._expected_repository = _repository(repository) if repository is not None else None
+        path = os.fspath(dbpath)
+        is_memory = path == ":memory:"
+        if not is_memory:
+            Path(path).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            # Create privately before SQLite creates WAL/SHM sidecars, which
+            # inherit the database mode. A later chmod would leave sidecars
+            # created under a permissive umask readable by other users.
+            try:
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                pass
+            else:
+                os.close(fd)
+        self.conn = sqlite3.connect(path, timeout=10, isolation_level=None)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA busy_timeout = 10000")
+        self.conn.execute("PRAGMA journal_mode = WAL")
+        self.conn.execute("PRAGMA synchronous = FULL")
+        version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+        if version not in {0, 1, 2}:
+            self.conn.close()
+            raise StoreError(f"unsupported queue schema version {version}")
+        try:
+            with self._transaction():
+                self.conn.execute("""
+                    CREATE TABLE IF NOT EXISTS messages (
+                        message_id TEXT PRIMARY KEY,
+                        body TEXT NOT NULL,
+                        digest TEXT NOT NULL,
+                        state TEXT NOT NULL CHECK(state IN ('queued','leased','delivered','blocked','dead')),
+                        attempts INTEGER NOT NULL DEFAULT 0,
+                        total_attempts INTEGER NOT NULL DEFAULT 0,
+                        max_attempts INTEGER NOT NULL DEFAULT 3,
+                        available_at REAL NOT NULL,
+                        worker_id TEXT,
+                        lease_token TEXT,
+                        lease_until REAL,
+                        last_error TEXT,
+                        receipt TEXT,
+                        created_at REAL NOT NULL,
+                        updated_at REAL NOT NULL
+                    )
+                """)
+                self.conn.execute("CREATE INDEX IF NOT EXISTS queue_ready ON messages(state, available_at, created_at)")
+                self.conn.execute("""
+                    CREATE TABLE IF NOT EXISTS queue_metadata (
+                        singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+                        repository TEXT NOT NULL
+                    )
+                """)
+                # Legacy v1 queues had no repository boundary. Infer it only
+                # when all existing messages agree, otherwise refuse migration.
+                self._check_repository_locked()
+                self.conn.execute("PRAGMA user_version = 2")
+        except BaseException:
+            self.conn.close()
+            raise
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            self.conn.execute("COMMIT")
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+
+    def _now(self) -> float:
+        now = self.clock()
+        if type(now) not in {float, int} or not math.isfinite(now):
+            raise StoreError("clock must return a finite Unix timestamp")
+        return float(now)
+
+    def _check_repository_locked(self, requested: str | None = None) -> str | None:
+        """Check the whole persisted invariant while holding the write lock.
+
+        Reading message repository values also catches a legacy writer that
+        had its connection open before the metadata migration. Invalid/mixed
+        queues require deliberate operator repair; they cannot be rebound.
+        """
+        row = self.conn.execute("SELECT repository FROM queue_metadata WHERE singleton=1").fetchone()
+        bound = _repository(row["repository"]) if row is not None else None
+        repositories = {value for value in (bound, self._expected_repository, requested) if value is not None}
+        for existing in self.conn.execute("SELECT body FROM messages"):
+            try:
+                body = json.loads(existing["body"])
+                stored_repository = _repository(body["repository"])
+            except (TypeError, KeyError, ValueError) as exc:
+                raise StoreError("existing queue contains an invalid message repository") from exc
+            repositories.add(stored_repository)
+        if len(repositories) > 1:
+            raise StoreError("queue repository mismatch: a database cannot contain or serve multiple repositories")
+        if not repositories:
+            return None
+        selected = repositories.pop()
+        if bound is None:
+            self.conn.execute("INSERT INTO queue_metadata(singleton,repository) VALUES(1,?)", (selected,))
+        return selected
+
+    def bind_repository(self, repository: str) -> None:
+        """Bind to the configured repository, refusing a different old queue."""
+        normalized = _repository(repository)
+        with self._transaction():
+            self._check_repository_locked(normalized)
+        self._expected_repository = normalized
+
+    def put(self, message: dict[str, Any]) -> bool:
+        """Enqueue an immutable message; any changed body under its ID conflicts."""
+        return self._put(message, allow_manual_review_replay=False)
+
+    def put_github_event(self, message: dict[str, Any]) -> bool:
+        """Enqueue an authenticated, normalized GitHub event.
+
+        The caller must verify the transport and use the GitHub normalizer.
+        For one manual review comment, keep its first complete envelope even
+        when a later delivery refreshes head_sha. All other changed fields and
+        all non-manual messages retain the strict immutable-ID rule of put().
+        """
+        return self._put(message, allow_manual_review_replay=True)
+
+    def _put(self, message: dict[str, Any], *, allow_manual_review_replay: bool) -> bool:
+        value = validate_message(message)
+        body = canonical_json(value)
+        digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+        with self._transaction():
+            self._check_repository_locked(_repository(value["repository"]))
+            now = self._now()
+            existing = self.conn.execute("SELECT body FROM messages WHERE message_id = ?", (value["message_id"],)).fetchone()
+            if existing is not None:
+                if existing["body"] != body:
+                    if not allow_manual_review_replay or not _manual_review_replay(existing["body"], value):
+                        raise DuplicateMessageConflict("message_id already exists with different content")
+                return False
+            self.conn.execute(
+                "INSERT INTO messages(message_id,body,digest,state,available_at,created_at,updated_at) VALUES(?,?,?,'queued',?,?,?)",
+                (value["message_id"], body, digest, now, now, now),
+            )
+        return True
+
+    def claim(self, worker_id: str, lease_seconds: float = 60) -> dict[str, Any] | None:
+        worker_id = _text(worker_id, "worker_id")
+        duration = _duration(lease_seconds, "lease_seconds")
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            # Crash recovery is also bounded. A process killed before fail()
+            # cannot make the same poison message retry forever.
+            self.conn.execute("""
+                UPDATE messages SET
+                    state = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
+                    available_at = ?, worker_id = NULL, lease_token = NULL, lease_until = NULL,
+                    last_error = 'lease expired before acknowledgement', updated_at = ?
+                WHERE state = 'leased' AND lease_until <= ?
+            """, (now, now, now))
+            row = self.conn.execute(
+                "SELECT * FROM messages WHERE state = 'queued' AND available_at <= ? ORDER BY created_at, message_id LIMIT 1", (now,)
+            ).fetchone()
+            if row is None:
+                return None
+            token = uuid4().hex
+            expires = now + duration
+            self.conn.execute("""
+                UPDATE messages SET state='leased', attempts=attempts+1,
+                    total_attempts=total_attempts+1, worker_id=?, lease_token=?, lease_until=?, updated_at=?
+                WHERE message_id=?
+            """, (worker_id, token, expires, now, row["message_id"]))
+            return {
+                "message": json.loads(row["body"]), "attempts": row["attempts"] + 1,
+                "lease_until": expires, "lease_token": token,
+            }
+
+    def _owned(self, message_id: str, worker_id: str, lease_token: str | None, now: float) -> sqlite3.Row:
+        _text(message_id, "message_id")
+        _text(worker_id, "worker_id")
+        _text(lease_token, "lease_token")
+        row = self.conn.execute("SELECT * FROM messages WHERE message_id = ?", (message_id,)).fetchone()
+        if row is None:
+            raise StoreError("unknown message_id")
+        if (row["state"] != "leased" or row["worker_id"] != worker_id
+                or row["lease_token"] != lease_token or row["lease_until"] <= now):
+            raise StoreError("lease is absent, expired, or belongs to another claim")
+        return row
+
+    def ack(self, message_id: str, worker_id: str, receipt: dict[str, Any]) -> None:
+        if (type(receipt) is not dict or type(receipt.get("status")) is not str
+                or receipt["status"] not in {"accepted", "completed"}):
+            raise StoreError("ack requires an accepted/completed adapter receipt; blocked/failed is not success")
+        encoded = canonical_json(receipt, max_bytes=65_536)
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            self._owned(message_id, worker_id, receipt.get("lease_token"), now)
+            self.conn.execute("""
+                UPDATE messages SET state='delivered', receipt=?, worker_id=NULL,
+                    lease_token=NULL, lease_until=NULL, last_error=NULL, updated_at=? WHERE message_id=?
+            """, (encoded, now, message_id))
+
+    def fail(self, message_id: str, worker_id: str, error: str, retry_delay: float = 30,
+             max_attempts: int = 3, *, lease_token: str | None = None) -> None:
+        error = _text(error, "error", 4_000)
+        delay = _duration(retry_delay, "retry_delay", zero_allowed=True)
+        if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
+            raise StoreError("max_attempts must be an integer from 1 through 100")
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            row = self._owned(message_id, worker_id, lease_token, now)
+            state = "dead" if row["attempts"] >= max_attempts else "queued"
+            self.conn.execute("""
+                UPDATE messages SET state=?, available_at=?, max_attempts=?, last_error=?,
+                    worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
+            """, (state, now + delay, max_attempts, error, now, message_id))
+
+    def block(self, message_id: str, worker_id: str, reason: str, *, lease_token: str) -> None:
+        reason = _text(reason, "reason", 4_000)
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            self._owned(message_id, worker_id, lease_token, now)
+            self.conn.execute("""
+                UPDATE messages SET state='blocked', last_error=?, worker_id=NULL,
+                    lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
+            """, (reason, now, message_id))
+
+    def requeue(self, message_id: str) -> None:
+        """Explicit operator retry after fixing a dead/blocked delivery cause."""
+        _text(message_id, "message_id")
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            row = self.conn.execute("SELECT state FROM messages WHERE message_id=?", (message_id,)).fetchone()
+            if row is None or row["state"] not in {"blocked", "dead"}:
+                raise StoreError("only blocked/dead messages can be explicitly requeued")
+            self.conn.execute("""
+                UPDATE messages SET state='queued', attempts=0, available_at=?, last_error=NULL,
+                    receipt=NULL, worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=?
+                WHERE message_id=?
+            """, (now, now, message_id))
+
+    def list_messages(self) -> list[dict[str, Any]]:
+        summaries = []
+        with self._transaction():
+            self._check_repository_locked()
+            for row in self.conn.execute("SELECT * FROM messages ORDER BY created_at, message_id"):
+                message = json.loads(row["body"])
+                summaries.append({
+                    **{key: message[key] for key in ("message_id", "repository", "kind", "source_role", "target_role", "correlation_id")},
+                    **{key: row[key] for key in ("state", "attempts", "total_attempts", "available_at", "worker_id", "lease_until", "last_error", "created_at", "updated_at")},
+                    "receipt": json.loads(row["receipt"]) if row["receipt"] else None,
+                })
+        return summaries
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def __enter__(self) -> SQLiteStore:
+        return self
+
+    def __exit__(self, *args: Any) -> None:
+        self.close()
