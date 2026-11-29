@@ -1,0 +1,189 @@
+"""Operator-configured bridges. Messages never choose executable paths or URLs."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import signal
+import subprocess
+import sys
+import threading
+
+from .config import MAX_JSON_BYTES, REVIEW_EFFORT, REVIEW_MODEL, credential_allowed
+from .protocol import ProtocolError, canonical_json
+
+_BASE_ENV = frozenset({"PATH", "HOME", "USERPROFILE", "USER", "LOGNAME", "SYSTEMROOT", "WINDIR",
+                       "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
+                       "SSL_CERT_FILE", "SSL_CERT_DIR"})
+
+
+class AdapterError(RuntimeError):
+    pass
+
+
+class AdapterUnavailable(AdapterError):
+    pass
+
+
+def validate_receipt(message: dict, receipt: dict) -> dict:
+    if not isinstance(receipt, dict):
+        raise AdapterError("Adapter receipt must be a JSON object")
+    try:
+        canonical_json(receipt)
+    except ProtocolError as exc:
+        raise AdapterError("Adapter receipt exceeds the bounded JSON contract") from exc
+    if receipt.get("message_id") != message["message_id"]:
+        raise AdapterError("Receipt message_id does not match the delivered message")
+    if not isinstance(receipt.get("status"), str) or receipt["status"] not in {"accepted", "completed"}:
+        raise AdapterError("Adapter did not accept the message")
+    external_id = receipt.get("external_id")
+    if not isinstance(external_id, str) or not external_id or len(external_id) > 512:
+        raise AdapterError("Adapter must return an external task/thread identifier")
+    for key in ("model", "reasoning_effort"):
+        if key in receipt and (not isinstance(receipt[key], str) or not 0 < len(receipt[key]) <= 128):
+            raise AdapterError(f"Receipt {key} must be a bounded string")
+    if message["target_role"] == "astra_review":
+        if receipt.get("model") != REVIEW_MODEL or receipt.get("reasoning_effort") != REVIEW_EFFORT:
+            raise AdapterError("Review adapter must attest gpt-6.2-astra/max; model fallback rejected")
+    # A delivery receipt, including status=completed, is NOT a review approval.
+    # Keep only protocol metadata: do not persist provider logs or secrets.
+    keys = {"message_id", "status", "external_id", "model", "reasoning_effort"}
+    return {key: receipt[key] for key in keys if key in receipt}
+
+
+def _decode(raw: bytes) -> dict:
+    if len(raw) > MAX_JSON_BYTES:
+        raise AdapterError("Adapter response exceeds 1 MiB")
+    try:
+        result = json.loads(raw)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
+        raise AdapterError("Adapter must emit one UTF-8 JSON receipt") from exc
+    if not isinstance(result, dict):
+        raise AdapterError("Adapter must emit a JSON object")
+    return result
+
+
+def _terminate(process: subprocess.Popen) -> None:
+    try:
+        if os.name == "posix":
+            os.killpg(process.pid, signal.SIGKILL)
+        else:
+            process.kill()
+    except ProcessLookupError:
+        pass
+
+
+def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env: dict) -> dict:
+    try:
+        process = subprocess.Popen(
+            argv, cwd=cwd, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, shell=False,
+            start_new_session=(os.name == "posix"), env=env,
+        )
+    except OSError as exc:
+        # Intentionally omit provider path/arguments and OS error text from public logs.
+        raise AdapterUnavailable("Configured bridge executable is not available") from exc
+    output = bytearray()
+    exceeded = threading.Event()
+
+    def drain(stream, retain=False):
+        size = 0
+        while True:
+            chunk = stream.read(8192)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > MAX_JSON_BYTES:
+                exceeded.set()
+                _terminate(process)
+                break
+            if retain:
+                output.extend(chunk)
+
+    assert process.stdout is not None and process.stderr is not None and process.stdin is not None
+    readers = [
+        threading.Thread(target=drain, args=(process.stdout, True), daemon=True),
+        threading.Thread(target=drain, args=(process.stderr,), daemon=True),
+    ]
+    for reader in readers:
+        reader.start()
+    def feed():
+        try:
+            process.stdin.write(encoded)
+        except (BrokenPipeError, OSError):
+            pass
+        finally:
+            try:
+                process.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+
+    writer = threading.Thread(target=feed, daemon=True)
+    writer.start()
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        _terminate(process)
+        process.wait()
+        raise AdapterError("Configured bridge exceeded its delivery timeout") from exc
+    finally:
+        # Also stop any children retaining the pipes after their parent exits.
+        for reader in readers:
+            reader.join(timeout=1)
+        if any(reader.is_alive() for reader in readers):
+            _terminate(process)
+            for reader in readers:
+                reader.join(timeout=1)
+        writer.join(timeout=1)
+        for stream in (process.stdout, process.stderr):
+            stream.close()
+    if exceeded.is_set():
+        raise AdapterError("Configured bridge exceeded its output limit")
+    if process.returncode:
+        raise AdapterError(f"Configured bridge exited unsuccessfully ({process.returncode})")
+    return _decode(bytes(output))
+
+
+def _command(adapter: dict, message: dict, base_dir: Path) -> dict:
+    cwd = Path(adapter.get("cwd", "."))
+    if not cwd.is_absolute():
+        cwd = base_dir / cwd
+    names = _BASE_ENV | set(adapter.get("env_allowlist", []))
+    if any(not credential_allowed(message["target_role"], name) for name in names):
+        raise AdapterError("Bridge environment includes another role's ingress credential")
+    env = {name: value for name, value in os.environ.items() if name in names}
+    encoded = (json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8")
+    return _run_process(adapter["argv"], cwd, adapter.get("timeout_seconds", 60), encoded, env)
+
+
+def _http(adapter: dict, message: dict) -> dict:
+    # Isolate the blocking HTTP client so the deadline also bounds DNS, connection,
+    # and slow streaming. A socket's per-read timeout alone cannot bound delivery.
+    env = {name: value for name, value in os.environ.items() if name in _BASE_ENV}
+    token_var = adapter.get("bearer_env")
+    if token_var:
+        if not credential_allowed(message["target_role"], token_var):
+            raise AdapterError("HTTP bridge cannot receive another role's ingress credential or the webhook secret")
+        token = os.environ.get(token_var)
+        if not token:
+            raise AdapterUnavailable("Configured bridge credential is missing from the environment")
+        env["AGENT_COMPANY_HTTP_BRIDGE_TOKEN"] = token
+    encoded = json.dumps({"url": adapter["url"], "timeout": adapter.get("timeout_seconds", 60),
+                          "message": message}, ensure_ascii=False).encode("utf-8")
+    helper = Path(__file__).resolve().with_name("_http_transport.py")
+    return _run_process([sys.executable, "-I", str(helper)], helper.parent,
+                        adapter.get("timeout_seconds", 60), encoded, env)
+
+
+def deliver(message: dict, adapter: dict, base_dir: str | Path = ".") -> dict:
+    kind = adapter.get("kind", "unconfigured")
+    if kind == "unconfigured":
+        raise AdapterUnavailable(f"No bridge configured for role {message['target_role']}")
+    if kind == "command":
+        result = _command(adapter, message, Path(base_dir).resolve())
+    elif kind == "http":
+        result = _http(adapter, message)
+    else:
+        raise AdapterUnavailable("Unsupported bridge kind")
+    return validate_receipt(message, result)

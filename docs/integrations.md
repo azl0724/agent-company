@@ -1,0 +1,216 @@
+# 外部角色接入
+
+## 接入原则
+
+本仓库不假定存在通用的 Muse、dots 或 DeepSeek 私有 API。通过明确配置的适配入口连接可用客户端。具体能力应来自实际环境或接口文档，未知参数不猜测。
+
+每个连接分别经历：**未配置 → 接入验证 → 可投递 → 真实任务验收**。投递可用和任务闭环完成需要不同证据。
+
+## 角色接入清单
+
+| 连接 | 要确认的能力 | 验收证据 |
+|---|---|---|
+| GitHub → Muse | 事件来源、认证、仓库范围、实时订阅或实际轮询机制 | 真实事件标识、接收时间、重复投递处理 |
+| Muse → dots | 消息传递、关联任务、失败和重试 | 同一消息的接收回执与任务引用 |
+| dots → Astra 线程 | 创建独立线程、选择指定模型及 max、传入仓库上下文 | 线程引用、运行配置、绑定准确提交的审查结果 |
+| dots → Codex | 创建或接续开发任务、定位仓库和工作分支 | 实际任务引用、接收和开始记录 |
+| Codex → DeepSeek CLI | 安装位置、非交互输入、退出码和结果格式 | 受限子任务的补丁、日志摘要与验证 |
+| 执行方 → GitHub | 写回 Issue / PR / Review 所需权限 | 真实可读的回执、提交或审查 URL |
+
+上述条目是接入验收要求，不能因为配置中列出名称就标记为已连接。
+
+## 本地配置和连接状态
+
+仓库中的 `company.json` 是可公开的策略配置，七个外部角色默认均为 `unconfigured`。本地连接放入被 Git 忽略的 `company.local.json`：
+
+```bash
+cp company.json company.local.json
+python3 -m agent_company validate --config company.local.json
+python3 -m agent_company doctor --config company.local.json
+```
+
+`doctor` 只检查本地配置、可执行文件和所需环境变量，不联网认证。`configured_not_verified` 表示配置存在，不能解释成模型已连接。默认配置运行 `doctor` 会返回退出码 3，提示尚有待配置角色。
+
+服务和循环 worker 在启动时加载配置。修改连接后重启相关进程，再检查状态。队列数据库默认位于 `.state/company.sqlite3`，监听器和 worker 应使用同一个数据库。数据库永久绑定一个仓库；换仓时为整套入口与 worker 指定新的 `--db`，不要复用原队列。
+
+`max_active_implementation_tasks` 允许 1–3，用于约定外部任务组织者的实施额度。当前 worker 不统计仍在执行的外部模型任务；dots / dispatcher 需要根据任务与回执记录落实该限制。
+
+## 命令适配约定
+
+命令适配器由部署者配置固定的 argv。框架通过 JSON 标准输入提供任务，读取结构化标准输出；命令参数来自受信任配置，不把 Issue 或 PR 正文作为 shell 片段执行。
+
+例如，用你自己维护的 dots 桥接程序替换本地配置中的 `adapters.dots`，其余角色配置保留。下面路径是需要替换的示意路径，不是任何供应商的既有客户端命令：
+
+```json
+{
+  "kind": "command",
+  "argv": ["python3", "/absolute/path/to/your/dots_bridge.py"],
+  "cwd": "/absolute/path/to/your/bridge",
+  "env_allowlist": ["DOTS_PROVIDER_API_KEY", "AGENT_COMPANY_INGEST_TOKEN_DOTS"],
+  "timeout_seconds": 60
+}
+```
+
+适配器默认只继承必要 OS 环境，包含让 CLI 定位自身配置所需的 `HOME`。提供方密钥需在 `env_allowlist` 显式列出；示例中的 `DOTS_PROVIDER_API_KEY` 是你自己的桥接程序使用的变量名，并非假定存在的供应商配置。若桥接需要回调，只传它自身的角色 token。配置禁止传入其他角色的回调 token 或 GitHub webhook secret。
+
+白名单控制环境变量继承，不构成 OS 沙箱。程序仍可访问运行用户可读的文件；需要角色间的真实隔离时，把桥接部署在受控的独立实例或容器中。
+
+桥接程序通过 stdin 接收一条完整消息 JSON，并在 stdout 输出**一个 JSON 对象**。进程需要成功退出。基本回执字段如下：
+
+| 字段 | 要求 |
+|---|---|
+| `message_id` | 必须与收到的消息完全相同 |
+| `status` | `accepted` 或 `completed` |
+| `external_id` | 实际外部任务或线程的非空引用 |
+| `model` | 目标角色为 `astra_review` 时，必须为 `gpt-6.2-astra` |
+| `reasoning_effort` | 目标角色为 `astra_review` 时，必须为 `max` |
+
+示意回执如下；`external_id` 由桥接程序在真实接收后填入：
+
+```json
+{
+  "message_id": "example:cto:dots:task:1",
+  "status": "accepted",
+  "external_id": "YOUR_REAL_TASK_OR_THREAD_ID"
+}
+```
+
+**投递回执不是审查结果。** 即使回执为 `completed`，worker 仍只标记交接已送达；审查批准需要另外的 `review.result` 及准确提交校验。`examples/bridge_receipt.py` 只用于本地协议测试，不应配置为生产模型适配器或被用来声称真实审查完成。
+
+适配脚本还应保持以下语义：
+
+- 保存消息和任务关联标识，支持查询或去重；
+- 拒绝不属于自己职责的任务；
+- 仅在实际接收后返回接收回执；
+- 返回外部任务引用或执行实例引用；
+- 失败、超时和配置缺失给出明确原因；
+- 完成回执包含结果位置和验证证据；
+- stderr 可放必要诊断，stdout 保持协议格式，不输出凭据。
+
+真实 CLI 产品可能有不同参数和登录方式。先查看该安装版本的帮助和官方说明，再写包装脚本；不要假设所有名为 `deepseek` 或 `codex` 的命令具有相同接口。
+
+当前命令桥的超时可配置为最多 300 秒。长时间模型工作应先返回真实外部任务引用，再通过独立结果消息回传，而不是让投递进程一直等待整项研发结束。
+
+## HTTP 适配器
+
+若已有自己的桥接服务，可以配置 HTTP 适配器。下面是部署者自己的服务地址占位，不是 dots 或 Muse 的官方端点：
+
+```json
+{
+  "kind": "http",
+  "url": "https://your-bridge.example.com/messages",
+  "bearer_env": "DOTS_BRIDGE_TOKEN",
+  "timeout_seconds": 60
+}
+```
+
+适配器 POST 消息 JSON，并带 `Idempotency-Key`，值为消息 ID。认证值从命名环境变量读取；`bearer_env` 与命令适配器使用相同的凭据边界，拒绝其他角色的 `AGENT_COMPANY_INGEST_TOKEN_*` 和 `AGENT_COMPANY_WEBHOOK_SECRET`。远端服务要求 HTTPS 和 Bearer 配置；本机回环地址可用 HTTP。服务返回与命令适配器相同的 JSON 回执。代码不跟随 HTTP 重定向，避免将认证信息转发到其他地址。
+
+`timeout_seconds` 是整次 HTTP 投递的总时限，最多 300 秒，涵盖连接与读取；超时后强制终止传输进程，不依赖每次 socket 读取分别计时。
+
+## 启动本地事件入口与 worker
+
+入口默认监听 `127.0.0.1:8787`。从受控环境加载 webhook secret 和已接入角色各自的回调密钥。以下以 dots 与 Astra 回调为例首次生成，其他角色只在实际接入时配置；不要在每次重启时无意轮换已配置的值：
+
+```bash
+export AGENT_COMPANY_WEBHOOK_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export AGENT_COMPANY_INGEST_TOKEN_DOTS="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+export AGENT_COMPANY_INGEST_TOKEN_ASTRA_REVIEW="$(python3 -c 'import secrets; print(secrets.token_hex(32))')"
+python3 -m agent_company serve --config company.local.json
+```
+
+Webhook secret 为必需且至少 24 字符。角色回调 token 必须是 24–256 位 ASCII 字母、数字、下划线或连字符；不同角色及 webhook secret 不得复用同一值。没有配置的来源角色不能向 `/messages` 回传。旧共享变量 `AGENT_COMPANY_INGEST_TOKEN` 不再受支持，迁移时应移除它。
+
+变量后缀对应协议角色的大写名称：`CEO`、`CTO`、`MUSE`、`DOTS`、`CODEX`、`DEEPSEEK`、`ASTRA_REVIEW`。只将各角色自己的值交给相应桥接程序；监听器持有所接入角色的验证配置。密钥不提交到仓库或公开评论。
+
+| 入口 | 作用 | 认证与边界 |
+|---|---|---|
+| `GET /healthz` | 查看监听器是否可响应 | 只证明服务存活，不证明模型连接 |
+| `POST /webhooks/github` | 接收 GitHub 原始事件 | 验证 `X-Hub-Signature-256` 的 HMAC，以及仓库与事件约束 |
+| `POST /messages` | 接收可信桥接程序的结构化消息或结果 | `X-Agent-Role` 加对应角色的 Bearer token，消息 `source_role` 必须一致 |
+
+例如，Astra 回传消息使用 `X-Agent-Role: astra_review`、`Authorization: Bearer <Astra 自己的 token>`，且 JSON 的 `source_role` 为 `astra_review`。其他角色的有效 token 不能用于这一来源身份。
+
+Webhook 路径还需要 `X-GitHub-Event` 和 `X-GitHub-Delivery`。Webhook 和 CLI `ingest` 共享可信 GitHub 元数据读取逻辑：按需查询当前 PR head 或默认分支 SHA，不采信输入中自行附加的提交上下文。可选环境变量 `AGENT_COMPANY_GITHUB_TOKEN` 只用于读取仓库元数据；公开仓可不配置，私有仓或限流场景提供具有对应读取权限的凭据。无法核实元数据时不入队，Webhook 返回可重试的 503。
+
+架构审查必须针对该提交中的设计文件；Issue 正文是需求背景，不能把可编辑正文当作已经固定的设计版本。[GitHub 元数据读取实现](../agent_company/github_api.py) · [事件规范化实现](../agent_company/github_events.py)
+
+从外部 GitHub 投递时，需要部署者配置可达的 HTTPS 反向代理和 GitHub webhook secret；`127.0.0.1` 地址不能直接由 GitHub 访问。本地内置服务是集成入口，长期运行需要对监听器与 worker 做进程管理。
+
+在另一个终端启动 worker：
+
+```bash
+python3 -m agent_company work --config company.local.json --execute --loop
+```
+
+如自定义数据库路径，`serve`、`work`、`status` 和 `retry` 都传入相同的 `--db`。入口只入队，worker 才调用外部适配器。
+
+未配置适配器会让消息进入 `blocked`。配置修好后，按 `status` 中的实际消息 ID 恢复：
+
+```bash
+python3 -m agent_company status --config company.local.json
+python3 -m agent_company retry --config company.local.json --message-id example:cto:dots:task:1
+python3 -m agent_company work --config company.local.json --execute
+```
+
+示例 ID 仅适用于 README 中加入的示例任务；真实事件使用其实际 ID。一般投递故障会按 worker 策略重试，最终失败或被阻塞的投递需在解除原因后显式恢复。
+
+## GitHub 评论交接与 Muse 接续
+
+当前 Actions 路由器支持受信任账号的三条完整评论命令：`/company develop`、`/company architecture` 和 `/company review`。它查询必要的当前提交信息，把规范化消息持久写回原 Issue / PR。PR CI 完成事件也可生成与当前 head 对应的审查交接。
+
+人工评论命令的消息 ID 固定由仓库、`comment.id` 和命令构成，不包含实时 head；`/company review` 与 `/company architecture` 在首次接收时把当时的 SHA 持久绑定到任务。同一评论重放时，即使分支已前进，仍沿用首个任务；需要审查新提交时，应新发一条命令评论。Webhook 和 CLI `ingest` 使用队列的 `put_github_event` 保留首次绑定，Actions 保留首次写回的交接评论。自动 PR 审查仍按 PR 编号与 head SHA 区分任务，新 head 会产生新任务。其他回调继续遵守消息不可变约束，不能用相同 ID 替换原消息内容。
+
+写回的交接记录表示“等待外部适配器”，不表示 Muse 已运行、dots 已建线程或 Codex 已开工。核心没有调用 ChatGPT dots 的私有接口。外部 Muse 或操作者自有桥接程序应读取这些记录，并按消息 ID 去重后投递。
+
+使用 `GITHUB_TOKEN` 创建的 Issue 评论不会再触发另一次 `issue_comment` Actions 运行。因此，不要把机器人评论作为工作流递归执行机制；真实接续需要外部监听、轮询或已明确配置的其他入口。[GitHub 官方说明](https://docs.github.com/en/actions/concepts/security/github_token)
+
+## Astra 6.2 / max 的接入门槛
+
+配置中要求 `gpt-6.2-astra` 与 `max`。提供方或客户端必须支持这组设置；无法配置或无法核对时，审查任务保持阻塞。
+
+真实审查验收需要：
+
+1. dots 创建的独立审查线程或任务引用；
+2. 实际模型及推理配置的可核对记录；
+3. 受审 PR head SHA 或设计提交；
+4. 审查发现、最终结论和未验证项；
+5. 写回对应 GitHub Issue 或 PR 的记录。
+
+本地测试可以检查错误模型或非 max 被拒绝，但不能证明真实提供方使用了指定模型。测试适配器和演示回执必须保持可辨识，不作为生产审查凭证。
+
+### 校验审查结果与当前提交
+
+审查任务使用 `review.request`，正式审查结果使用 `review.result`。结果需要 `reviewed_sha`、`model`、`reasoning_effort`、`outcome`、`blocking_findings` 和本仓 GitHub `evidence_url`；完整消息结构以 [协议验证器](../agent_company/protocol.py) 为准。
+
+先从 GitHub 查询当前 PR head，将其完整 40 位 SHA 放入 `CURRENT_PR_HEAD_SHA`，把真实桥接返回的结果保存为 `.state/review-result.json`，再执行：
+
+```bash
+python3 -m agent_company review-check \
+  --config company.local.json \
+  --message .state/review-result.json \
+  --head-sha "$CURRENT_PR_HEAD_SHA"
+```
+
+该命令验证结果结构、指定模型/推理等级，以及受审 SHA 是否与传入的当前 head 完全一致。它不会自行查询 GitHub，不核实证据 URL 的内容，不独立认证模型提供方，也不会合并 PR。
+
+退出码 0 表示契约有效，仍需读取 `outcome`：合法的 `changes_requested` 也可通过结构校验。只有 `approve` 且没有阻塞发现，才构成审查层的通过结果；还需结合实际模型证据、CI 和任务验收判断是否可以合并。
+
+## 凭据与身份
+
+本地执行配置、队列状态、模型密钥和 webhook secret 保留在仓库外或被忽略的本地目录。GitHub Actions 使用适当的 Secrets；不把它们写进 Issue 或 PR。
+
+把逻辑角色绑定到受控的账号、安装、连接或执行实例。同一个 GitHub 用户名可以承担多个入口，但需要额外记录以确认谁执行、谁审查。角色署名本身不提供访问权限或独立性证明。
+
+逐角色回调密钥证明的是相应桥接凭据已被持有，并不独立证明模型提供方实际执行；模型与 max 推理要求还需提供方或受控客户端的运行证据。
+
+## 逐步验证
+
+1. 本地测试协议、失败路径、重复消息和恢复。
+2. 使用测试适配器验证输入输出，不调用真实模型。
+3. 为一个真实连接完成认证、投递和回执检查。
+4. 建立一个范围小的 GitHub 任务，记录完整流转。
+5. 让 Codex 完成实现，Astra / max 独立审查，处理发现后合并发布。
+6. 核对准确提交、实际 CI 和发布结果，才把这条链路标为已验收。
+
+接入被阻塞时，记录所需接口、环境、权限或资料；继续推进与其无依赖的测试、文档和实现。

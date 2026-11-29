@@ -1,0 +1,48 @@
+name: 产品目标或研发任务
+description: CEO/CTO 的目标、范围、责任和验收标准
+title: '[Task] '
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: 目标与用户价值
+      description: 谁遇到什么问题，完成后有什么可观察的改善？
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 范围与约束
+      description: 包含内容、边界、兼容要求、已作出的决定。
+    validations:
+      required: true
+  - type: dropdown
+    id: owner_role
+    attributes:
+      label: 下一步负责角色
+      options:
+        - cto — 分析和明确任务
+        - codex — 实施与集成
+        - astra_review — 独立架构或代码审查
+        - dots — 任务交接与线程创建
+        - muse — 事件监听与接续
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 用可执行命令、可观察行为或证据描述完成定义。
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: 依赖、优先级与阻塞
+      description: 关联 Issue/PR、同文件并行风险、当前阶段，以及依赖解除条件。
+  - type: markdown
+    attributes:
+      value: |
+        由配置白名单内的负责人单独评论 `/company develop` 派发开发，
+        或 `/company architecture` 请求 Astra 6.2 max 架构审查。
+        评论必须只有这一条命令。交接评论仅表示已记录，外部模型接入后才会执行。

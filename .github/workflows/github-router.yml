@@ -1,0 +1,39 @@
+name: GitHub handoff router
+
+on:
+  issue_comment:
+    types: [created]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+# Only default-branch code may execute in this write-enabled workflow.
+# Never checkout a PR head or download/execute an upstream artifact here.
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+concurrency:
+  # Serialize retries of ONE delivery, not all events; a global concurrency
+  # group would discard intermediate pending events rather than queue them.
+  group: handoff-${{ github.repository }}-${{ github.event.comment.id || github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  record:
+    if: github.event_name == 'issue_comment' || github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Record a data-only handoff on GitHub
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/github_router.py --config company.json

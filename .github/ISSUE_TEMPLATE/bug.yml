@@ -1,0 +1,31 @@
+name: 缺陷与回归
+description: 可复现问题、影响、版本与验证证据
+title: '[Bug] '
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 现象与影响
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 最小复现步骤
+      description: 包含命令、脱敏输入、预期与实际结果。
+    validations:
+      required: true
+  - type: textarea
+    id: version
+    attributes:
+      label: 版本与证据
+      description: commit SHA、Python/系统版本、相关消息 ID、CI 或运行链接。不要粘贴令牌。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 修复验收标准
+      description: 包括应新增的回归验证和不应破坏的行为。
+    validations:
+      required: true
