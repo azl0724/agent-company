@@ -59,6 +59,10 @@ _ROUTES = {
     },
 }
 
+# Configuration retains governance roles, but only roles with an incoming hop
+# need delivery adapters. Keep operational checks aligned with the route policy.
+DELIVERY_TARGET_ROLES = frozenset(target for hops in _ROUTES.values() for _, target in hops)
+
 
 class ProtocolError(ValueError):
     """An envelope or review does not satisfy the protocol."""

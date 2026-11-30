@@ -49,9 +49,9 @@ python3 -m agent_company validate --config company.local.json
 python3 -m agent_company doctor --config company.local.json
 ```
 
-`doctor` 只检查本地配置、可执行文件和所需环境变量，不联网认证。`configured_not_verified` 表示配置存在，不能解释成模型已连接。默认配置运行 `doctor` 会返回退出码 3，提示尚有待配置角色。
+`doctor` 只检查本地配置、可执行文件和所需环境变量，不联网认证。`configured_not_verified` 表示配置存在，不能解释成模型已连接。它保留七个角色的真实配置状态，并用 `has_incoming_route` 标明是否存在到该角色的投递路径；总退出码只计算这些接收角色。默认配置运行 `doctor` 会返回退出码 3，提示尚有待配置目标。
 
-配置保留七个角色条目以兼容既有配置；CEO 是治理角色，没有自动投递路径，不需要为了消除状态提示而连接一个虚假的 CEO 适配器。CTO 适配器只在使用上述输入或汇总接口时配置。
+配置保留七个角色条目以兼容既有配置；CEO 是治理角色，没有自动投递路径，可以保持 `unconfigured`，不会单独导致 `doctor` 退出 3。CTO 适配器用于上述治理汇总接口；若只接入部分链路，未配置的其他可投递目标仍会令全局检查返回 3。退出码 0 只表示全部投递目标通过本地配置检查，仍不是服务已运行或模型已认证的证明。
 
 服务和循环 worker 在启动时加载配置。修改连接后重启相关进程，再检查状态。队列数据库默认位于 `.state/company.sqlite3`，监听器和 worker 应使用同一个数据库。数据库永久绑定一个仓库；换仓时为整套入口与 worker 指定新的 `--db`，不要复用原队列。
 

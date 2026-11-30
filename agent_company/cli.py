@@ -11,7 +11,7 @@ import sys
 import time
 
 from .config import ConfigError, ROLES, load_config, read_json
-from .protocol import ProtocolError, validate_message, validate_review
+from .protocol import DELIVERY_TARGET_ROLES, ProtocolError, validate_message, validate_review
 from .store import SQLiteStore, StoreError
 
 
@@ -77,8 +77,10 @@ def main(argv=None):
                     state = "executable_not_on_path_or_absolute_path_missing"
                 if kind == "http" and bridge.get("bearer_env") and not os.environ.get(bridge["bearer_env"]):
                     state = "credential_missing"
-                bridges[role] = {"kind": kind, "state": state}
-            ready = all(item["state"] == "configured_not_verified" for item in bridges.values())
+                bridges[role] = {"kind": kind, "state": state,
+                                 "has_incoming_route": role in DELIVERY_TARGET_ROLES}
+            ready = all(item["state"] == "configured_not_verified"
+                        for item in bridges.values() if item["has_incoming_route"])
             emit({"repository": config["repository"], "bridges": bridges,
                   "model_connections_verified": False, "github_repository_creation_verified": False,
                   "note": "Configuration is not proof of provider authentication, a running Muse listener, or a real model task"})
