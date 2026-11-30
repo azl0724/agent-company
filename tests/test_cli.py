@@ -20,7 +20,14 @@ class CliTests(unittest.TestCase):
         demo = self.run_cli("demo")
         self.assertEqual(demo.returncode, 0, demo.stderr)
         result = json.loads(demo.stdout)
-        self.assertEqual(result["messages_delivered"], 6)
+        hops = result["transport_hops"]
+        self.assertEqual(result["messages_delivered"], len(hops))
+        self.assertEqual([(hop["source_role"], hop["target_role"]) for hop in hops
+                          if hop["kind"] == "review.result"],
+                         [("astra_review", "dots"), ("dots", "muse"), ("muse", "cto")])
+        self.assertEqual([(hop["source_role"], hop["target_role"]) for hop in hops
+                          if hop["kind"] == "task.request"],
+                         [("cto", "muse"), ("muse", "dots"), ("dots", "codex"), ("codex", "deepseek")])
         self.assertTrue(result["duplicate_rejected"])
         self.assertFalse(result["external_models_invoked"])
 

@@ -8,7 +8,7 @@
 
 交付范围：
 
-- CEO / CTO / dots / Muse / Codex / DeepSeek / Astra 的职责与交接规则；
+- CEO / CTO / dots / Muse / Codex / DeepSeek / Astra 的职责，以及与职责分开表达的消息链；
 - GitHub Issue / PR 入口和工作约定；
 - 结构化消息、配置、去重和可追踪处理；
 - 外部命令适配边界，未配置明确阻塞；
@@ -28,11 +28,11 @@
 
 验收任务：
 
-1. CEO / CTO 形成一个有清楚验收标准的 Issue。
-2. Muse 观察真实 GitHub 事件，dots 建立对应任务。
+1. CEO / CTO 确定目标与验收，由 Muse 管理对应 Issue。
+2. Muse 观察真实 GitHub 事件并通知 dots，由 dots 通知 Codex 或建立 Astra 审查任务。
 3. Codex 开发，至少一次通过 DeepSeek CLI 委派有限子任务并检查结果。
 4. dots 创建实际 `gpt-6.2-astra` / `max` 独立线程。
-5. Astra 对准确 PR 提交进行审查，结果写回 GitHub。
+5. Codex 的 PR 内容和 Astra 对准确提交的审查结果分别经 dots 回传 Muse，由 Muse 创建 / 更新 PR 与审查记录；保留各自产出责任和执行证据。
 6. Codex 处理发现，完成复审和 CI。
 7. 独立集成角色合并，发布流程形成可核对的版本与产物。
 8. CTO 向 CEO 解释交付结果及限制。

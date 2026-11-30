@@ -26,7 +26,7 @@ def review_request():
 
 
 def review_result():
-    return task(kind="review.result", source_role="astra_review", target_role="cto", payload={
+    return task(kind="review.result", source_role="astra_review", target_role="dots", payload={
         "model": "gpt-6.2-astra", "reasoning_effort": "max", "reviewed_sha": SHA,
         "outcome": "approve", "blocking_findings": 0,
         "evidence_url": f"https://github.com/{REPO}/pull/1#issuecomment-123",
@@ -64,6 +64,66 @@ class ProtocolTests(unittest.TestCase):
         ):
             with self.subTest(changes=changes), self.assertRaises(ProtocolError):
                 validate_message(task(**changes))
+
+    def test_implementation_goes_through_muse_and_dots_before_codex_delegates(self):
+        payload = {"issue_number": 12, "requested_role": "codex", "goal": "a bounded implementation"}
+        for source, target in (("cto", "muse"), ("muse", "dots"), ("dots", "codex")):
+            with self.subTest(source=source, target=target):
+                envelope = validate_message(task(source_role=source, target_role=target, payload=payload))
+                self.assertEqual(envelope["payload"], payload)
+        validate_message(task(source_role="codex", target_role="deepseek",
+                              payload={"requested_role": "deepseek", "goal": "bounded subtask"}))
+
+    def test_requested_executor_cannot_turn_a_relay_into_another_dispatcher(self):
+        for source, target in (("cto", "muse"), ("muse", "dots"), ("dots", "codex")):
+            for requested in ("cto", "muse", "dots", "deepseek"):
+                with self.subTest(source=source, target=target, requested=requested), self.assertRaises(ProtocolError):
+                    validate_message(task(source_role=source, target_role=target,
+                                          payload={"requested_role": requested}))
+        with self.assertRaises(ProtocolError):
+            validate_message(task(source_role="codex", target_role="deepseek", payload={"requested_role": "codex"}))
+
+    def test_responsibility_does_not_grant_direct_transport_routes(self):
+        bypasses = (
+            (task(), "ceo", "cto"),
+            (task(), "cto", "dots"),
+            (task(), "muse", "codex"),
+            (task(kind="task.result"), "codex", "cto"),
+            (task(kind="task.result"), "dots", "cto"),
+            (review_request(), "muse", "astra_review"),
+            (review_request(), "codex", "dots"),
+            (review_request(), "dots", "muse"),
+            (review_result(), "astra_review", "cto"),
+            (review_result(), "astra_review", "codex"),
+            (review_result(), "dots", "cto"),
+        )
+        for message, source, target in bypasses:
+            message.update(source_role=source, target_role=target)
+            with self.subTest(kind=message["kind"], source=source, target=target), self.assertRaises(ProtocolError):
+                validate_message(message)
+
+    def test_results_and_blockers_return_to_muse_before_cto(self):
+        hops = (("deepseek", "codex"), ("codex", "dots"), ("dots", "muse"), ("muse", "cto"))
+        for kind in ("task.result", "task.blocked"):
+            for source, target in hops:
+                with self.subTest(kind=kind, source=source, target=target):
+                    validate_message(task(kind=kind, source_role=source, target_role=target,
+                                          payload={"reason": "External task needs operator input"}))
+
+    def test_relayed_review_keeps_its_profile_and_current_commit_requirement(self):
+        original = review_result()
+        for source, target in (("astra_review", "dots"), ("dots", "muse"), ("muse", "cto"),
+                               ("muse", "dots"), ("dots", "codex")):
+            message = copy.deepcopy(original)
+            message.update(source_role=source, target_role=target)
+            with self.subTest(source=source, target=target):
+                result = validate_review(message, SHA)
+                self.assertEqual(result["payload"], original["payload"])
+                with self.assertRaisesRegex(ProtocolError, "stale"):
+                    validate_review(message, "b" * 40)
+                message["payload"]["reasoning_effort"] = "high"
+                with self.assertRaises(ProtocolError):
+                    validate_message(message)
 
     def test_repository_boundary_and_invalid_repository_names(self):
         with self.assertRaises(ProtocolError):
@@ -142,7 +202,7 @@ class ProtocolTests(unittest.TestCase):
                 validate_message(task(payload={"issue_number": value}))
 
     def test_blocked_requires_reason(self):
-        valid = task(kind="task.blocked", source_role="dots", target_role="cto", payload={"reason": "adapter unconfigured"})
+        valid = task(kind="task.blocked", source_role="dots", target_role="muse", payload={"reason": "adapter unconfigured"})
         validate_message(valid)
         for reason in ("", "  ", None):
             invalid = copy.deepcopy(valid)

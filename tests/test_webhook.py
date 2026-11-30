@@ -50,7 +50,7 @@ class WebhookTests(unittest.TestCase):
         self.config = load_config(ROOT / "company.json")
         self.client = MetadataClient()
         self.server = create_server(self.config, self.db, SECRET,
-                                    ingest_tokens={"cto": TOKEN, "codex": CODEX_TOKEN},
+                                    ingest_tokens={"muse": TOKEN, "codex": CODEX_TOKEN},
                                     github_client=self.client, port=0)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -115,9 +115,12 @@ class WebhookTests(unittest.TestCase):
         message = json.loads((ROOT / "examples/task-request.json").read_text())
         self.assertEqual(self.post(message, "/messages")[0], 401)
         self.assertEqual(self.post(message, "/messages", authorization="Bearer " + TOKEN)[0], 401)
-        self.assertEqual(self.post(message, "/messages", authorization="Bearer " + CODEX_TOKEN, role="cto")[0], 401)
+        self.assertEqual(self.post(message, "/messages", authorization="Bearer " + CODEX_TOKEN, role="muse")[0], 401)
         self.assertEqual(self.post(message, "/messages", authorization="Bearer " + CODEX_TOKEN, role="codex")[0], 403)
-        self.assertEqual(self.post(message, "/messages", authorization="Bearer " + TOKEN, role="cto")[0], 202)
+        self.assertEqual(self.post(message, "/messages", authorization="Bearer " + TOKEN, role="muse")[0], 202)
+        message["message_id"] = "invalid:muse:bypasses:dots"
+        message["target_role"] = "codex"
+        self.assertEqual(self.post(message, "/messages", authorization="Bearer " + TOKEN, role="muse")[0], 400)
         self.assertEqual(len(self.messages()), 1)
 
     def test_shared_role_credentials_are_rejected(self):

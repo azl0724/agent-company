@@ -17,24 +17,29 @@ GitHub 保存跨模型、跨线程的公共事实：
 
 每个数据库永久绑定一个仓库。改变配置中的仓库时建立新数据库，不允许旧仓消息进入另一仓的 worker。`max_active_implementation_tasks` 是外部任务组织者负责落实的治理上限；本地 worker 管理投递，不跟踪外部模型任务的完整运行周期。
 
-## 2. 目标协作拓扑
+## 2. 消息拓扑
+
+责任关系见第 4 节和[责任矩阵](roles.md)。本图只画通知、回传和仓库操作，不表示谁对谁的成果承担验收责任。
 
 ```mermaid
 flowchart TD
-    CEO["CEO：产品目标"] --> CTO["CTO：任务与技术判断"]
-    CTO --> GH["GitHub：共享事实"]
-    GH --> MUSE["Muse：监听事件"]
-    MUSE --> DOTS["dots：组织任务"]
-    DOTS --> ASTRA["Astra 6.2 max：独立审查"]
-    DOTS --> CODEX["Codex：开发总负责"]
-    CODEX --> DS["DeepSeek：CLI 子任务"]
-    DS --> CODEX
-    CODEX --> GH
-    ASTRA --> GH
-    GH --> CTO
+    GH["GitHub：共享事实"] -->|"事件"| MUSE["Muse：监听与仓库管理"]
+    MUSE -->|"Issue、PR 与记录操作"| GH
+    MUSE -->|"通知"| DOTS["dots：分发与接续"]
+    DOTS -->|"审查任务"| ASTRA["Astra 6.2 max"]
+    DOTS -->|"开发任务"| CODEX["Codex"]
+    ASTRA -->|"结论与证据"| DOTS
+    CODEX -->|"交付与状态"| DOTS
+    DOTS -->|"回传"| MUSE
+    CODEX -->|"CLI 子任务"| DS["DeepSeek"]
+    DS -->|"子任务结果"| CODEX
 ```
 
-这是设计中的角色连接关系。每条外部边都需要真实适配器与验收证据；本地图示或配置声明不能证明连接已经运行。
+已确认的前向链路是 Muse 通知 dots，由 dots 通知 Astra 或 Codex；Muse 同时管理 GitHub 的 Issue、PR 等对象。Codex 与 DeepSeek 的 CLI 协作是开发内部链路。为完成闭环，本仓库将结果和阻塞信息沿 dots → Muse 回传，由 Muse 更新 GitHub。
+
+CEO 与 CTO 的讨论属于治理层，不进入自动投递路由。CTO 负责的任务说明可通过 CTO → Muse 输入；Muse → CTO 用于事实与结果汇总。这两个边界接口不会把 CTO 改为消息分发者。
+
+每条外部边都需要真实适配器与验收证据；图示、协议允许某条路由或配置声明，都不能证明连接已经运行。
 
 ## 3. 消息链
 
@@ -42,7 +47,13 @@ flowchart TD
 
 Webhook 与 CLI 事件入口共享 GitHub 元数据读取逻辑，必要时查询当前 PR head 或默认分支 SHA。元数据无法核实就停止入队。架构审查绑定这一提交内的设计文件，Issue 正文作为任务背景。
 
-队列将消息交给目标角色的适配器。适配器通过受控连接将任务传给客户端或线程，返回可追踪回执。外部执行完成后，结果应回写任务对应的 Issue 或 PR，并成为下一步的输入。
+消息的 `source_role` / `target_role` 表示当前一跳的发送与接收身份；`requested_role` 表示期望执行者，不等于任务总负责人。责任仍由角色矩阵和关联 Issue 的范围、责任人、验收记录确定，不随每次转发变化。
+
+队列将消息交给当前目标角色的适配器。面向执行方的消息由 Muse 通知 dots，dots 将开发任务交 Codex、审查任务交 Astra。外部执行完成后，结果通过 dots 返回 Muse，由 Muse 写回对应 Issue / PR；需要开发处理的审查反馈再走 Muse → dots → Codex。
+
+Codex 在开发结果中报告交付和需审查的信息，由 Muse 记录 PR 后进入审查请求链。不得将“Codex 需要审查”推导为 Codex 直接向 Astra 或 dots 派发审查请求，也不得将“Astra 对审查负责”推导为 Astra 直接通知 CTO 或 Codex。
+
+协议验证器只检查一条消息是否符合允许的路由与字段约束，不自动生成下一跳，不验证整个事件链的先后顺序，也不会因允许 Muse 作为目标就自动执行 GitHub 操作。真实转发、仓库管理和回执需要对应桥接实现；转发须保留任务、准确版本、原结果与执行证据。
 
 必须区分以下事实：
 
@@ -61,7 +72,9 @@ Webhook 与 CLI 事件入口共享 GitHub 元数据读取逻辑，必要时查�
 
 CEO 确定目标；CTO 将目标转为范围、方案与验收；Codex 组织实现并检查 DeepSeek 的产出；Astra 提供独立审查；授权的集成角色完成验收、合并和发布。
 
-消息层不能替责任层做决定。重试不能自动批准变更，监听器不能自动扩大范围，任务分派者不能通过修改状态跳过审查。
+Codex 对代码、PR 内容、测试与修复负责；Astra 对独立审查的发现和结论负责。Muse 执行 Issue / PR 的创建、更新、评论和状态维护，dots 执行通知与接续；代理操作和转发都不转移内容责任。
+
+消息层不能替责任层做决定。重试不能自动批准变更，监听器不能自动扩大范围，任务分派者不能通过修改状态跳过审查。Muse 管理 PR 不代表可以替独立集成角色决定合并；代理发布审查内容不自动形成独立 GitHub 身份或可信模型执行证明。
 
 ## 5. 适配边界
 

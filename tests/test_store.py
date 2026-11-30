@@ -18,7 +18,7 @@ OTHER_REPO = "another-owner/another-project"
 def message(number=1):
     return {
         "schema_version": 1, "message_id": f"event:{number}", "repository": REPO,
-        "correlation_id": "issue:1", "kind": "task.request", "source_role": "cto",
+        "correlation_id": "issue:1", "kind": "task.request", "source_role": "muse",
         "target_role": "dots", "payload": {"goal": "a bounded task"},
     }
 
@@ -198,7 +198,7 @@ class StoreTests(unittest.TestCase):
             "boolean_comment": lambda value: value["payload"].update(comment_id=True),
             "wrong_command": lambda value: value["payload"].update(command="/company develop"),
             "wrong_review_type": lambda value: value["payload"].update(review_type="architecture"),
-            "wrong_source": lambda value: value.update(source_role="cto"),
+            "wrong_source": lambda value: value.update(source_role="cto", target_role="muse"),
             "different_route": lambda value: value.update(source_role="dots", target_role="astra_review"),
         }
         for number, (name, mutate) in enumerate(mutations.items(), 200):

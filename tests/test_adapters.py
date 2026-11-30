@@ -1,4 +1,5 @@
 import copy
+import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -205,6 +206,43 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(result["state"], "delivered")
             finally:
                 store.close()
+
+    def test_old_route_is_blocked_without_rewriting_or_stalling_other_messages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.sqlite3"
+            legacy = {**task(), "message_id": "legacy:cto:dots", "source_role": "cto", "target_role": "dots"}
+            body = json.dumps(legacy, sort_keys=True)
+            digest = hashlib.sha256(body.encode()).hexdigest()
+            with SQLiteStore(path, clock=lambda: 1000.0) as store:
+                # This was valid under the previous route policy. Seed the old
+                # persisted format directly so today's enqueue cannot bless it.
+                store.conn.execute(
+                    "INSERT INTO messages(message_id,body,digest,state,available_at,created_at,updated_at) VALUES(?,?,?,'queued',?,?,?)",
+                    (legacy["message_id"], body, digest, 999.0, 999.0, 999.0),
+                )
+                store.put(task())
+            with SQLiteStore(path, clock=lambda: 1000.0) as store:
+                config = load_config(ROOT / "company.json")
+                with patch("agent_company.worker.deliver") as bridge:
+                    blocked = work_once(store, config, execute=True)
+                    bridge.assert_not_called()
+                self.assertEqual(blocked["message_id"], legacy["message_id"])
+                self.assertEqual(blocked["state"], "blocked")
+                self.assertIn("current protocol", blocked["reason"])
+                saved = store.conn.execute(
+                    "SELECT body,digest,state,lease_token,lease_until FROM messages WHERE message_id=?",
+                    (legacy["message_id"],),
+                ).fetchone()
+                self.assertEqual((saved["body"], saved["digest"]), (body, digest))
+                self.assertEqual(saved["state"], "blocked")
+                self.assertIsNone(saved["lease_token"])
+                self.assertIsNone(saved["lease_until"])
+                config["adapters"]["codex"] = {
+                    "kind": "command", "argv": [sys.executable, str(ROOT / "examples/bridge_receipt.py")],
+                }
+                next_result = work_once(store, config, execute=True)
+                self.assertEqual(next_result["message_id"], task()["message_id"])
+                self.assertEqual(next_result["state"], "delivered")
 
     def test_astra_cannot_silently_downgrade(self):
         message = task()
