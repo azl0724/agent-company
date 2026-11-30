@@ -2,29 +2,33 @@
 
 **让 CEO 专注产品，让有明确责任的 AI 团队通过 GitHub 持续交付。**
 
-Agent Company 是一个以 GitHub 为共同工作空间的多 Agent 研发协作项目。人类 CEO 与 CTO 助手讨论目标、产品设计和问题；dots 组织任务，Muse 衔接事件，Codex 组织开发，DeepSeek 通过 CLI 承接工程子任务，独立的 **GPT-6.2 Astra / max** 线程审查架构与代码。
+Agent Company 是一个以 GitHub 为共同工作空间的多 Agent 研发协作项目。人类 CEO 与 CTO 助手讨论目标、产品设计和问题；Codex 对开发交付负责，DeepSeek 通过 CLI 承接其工程子任务，独立的 **GPT-6.2 Astra / max** 线程审查架构与代码。消息由 Muse 通知 dots，再由 dots 通知 Astra 或 Codex；Muse 同时管理 GitHub 的 Issue、PR 和相关记录。
 
 本仓库同时保存组织规则与可执行的协作基础设施。Issue 记录任务和决定，PR 承载交付，Review 给出独立审查，CI 提供验证证据，Release 标记可追溯的发布。
 
 ## 工作方式
 
+**责任与消息传递分别约定。** CEO 与 CTO 确定目标、方案和验收，Codex 对开发负责，Astra 对独立审查负责；这些责任不因谁转发消息或操作 GitHub 而改变。
+
+下面只展示目标消息链路。CTO 负责的任务说明由 Muse 管理和发布，再进入分发链。
+
 ```mermaid
 flowchart TD
-    CEO["人类 CEO"] -->|"目标、产品与重要取舍"| CTO["CTO 助手"]
-    CTO -->|"范围、方案、验收标准"| GH["GitHub：Issue 与 PR"]
-    GH -->|"任务与状态事件"| MUSE["Muse：实时监听"]
-    MUSE -->|"通知与接续信号"| DOTS["dots：任务组织"]
-    DOTS -->|"创建独立审查线程"| ASTRA["GPT-6.2 Astra / max"]
-    DOTS -->|"派发开发任务"| CODEX["Codex：总工程师"]
-    CODEX -->|"CLI 委派"| DS["DeepSeek：工程副手"]
-    DS -->|"实现与验证结果"| CODEX
-    CODEX -->|"代码、测试、PR"| GH
-    ASTRA -->|"架构和代码审查"| GH
-    GH -->|"事实、证据与待决事项"| CTO
-    CTO -->|"结果与必要裁定"| CEO
+    GH["GitHub：Issue、PR 与记录"] -->|"任务与状态事件"| MUSE["Muse：监听与仓库管理"]
+    MUSE -->|"创建、更新与写回"| GH
+    MUSE -->|"通知"| DOTS["dots：任务分发与接续"]
+    DOTS -->|"独立审查任务"| ASTRA["GPT-6.2 Astra / max"]
+    DOTS -->|"开发任务"| CODEX["Codex：总工程师"]
+    ASTRA -->|"审查结果"| DOTS
+    CODEX -->|"交付与状态"| DOTS
+    DOTS -->|"回传结果"| MUSE
+    CODEX -->|"CLI 子任务"| DS["DeepSeek：工程副手"]
+    DS -->|"补丁与验证结果"| CODEX
 ```
 
-图中展示目标组织关系。外部监听、任务线程和模型执行需要实际适配器连接；仓库中的角色名本身不会启动对应服务。
+结果沿 dots → Muse 返回，由 Muse 更新 GitHub，是本仓库采用的闭环实现方式。CEO 与 CTO 的沟通属于治理层，不作为模型投递路由；Muse 的汇总供 CTO 判断并向 CEO 解释。
+
+图中是目标消息链。外部监听、仓库操作、任务线程和模型执行仍需实际适配器连接；仓库中的角色名本身不会启动对应服务。
 
 ## 角色与责任
 
@@ -32,14 +36,14 @@ flowchart TD
 |---|---|---|
 | CEO | 产品价值、目标、优先级和重大取舍 | 目标与决策 |
 | CTO 助手 | 将目标转为可执行工作，承担技术判断与验收安排 | 任务范围、设计决策、验收标准、进展解释 |
-| dots | 将任务交给正确执行者，创建审查线程并跟踪接续 | 任务分派与接收记录 |
-| Muse | 监听 GitHub 事件，可靠传递消息 | 可追踪的事件和投递回执 |
-| Codex | 开发总负责，组织 DeepSeek，检查并集成实现 | PR、测试、运行证据、修复与发布候选 |
+| dots | 接收 Muse 通知，分发给 Astra / Codex，创建审查线程并跟踪接续 | 任务分派、线程引用与回传记录 |
+| Muse | 监听 GitHub，管理 Issue / PR 等记录，并通知 dots | 仓库记录、状态更新与投递回执 |
+| Codex | 开发总负责，组织 DeepSeek，检查并集成实现 | 代码、PR 内容、测试证据、修复与发布候选 |
 | DeepSeek | 完成 Codex 委派的有限工程子任务 | 补丁、分析、验证结果和明确限制 |
 | Astra 审查线程 | 独立审查架构与代码 | 绑定具体版本的审查发现和结论 |
 | GitHub / CI | 保存共享事实并执行确定性检查 | Issue、PR、Review、检查结果和 Release |
 
-角色是责任身份，GitHub 登录名是访问身份，模型是执行资源。三者需要显式绑定；一个账号下的不同留言不能自动证明独立审查。[完整责任矩阵](docs/roles.md)
+Codex 对 PR 内容负责，Astra 对审查内容和结论负责；Muse 代为管理和写回 GitHub，不接管这些判断或验收责任。角色是责任身份，GitHub 登录名是访问身份，模型是执行资源。三者需要显式绑定；一个账号下的不同留言不能自动证明独立审查。[完整责任矩阵](docs/roles.md)
 
 ## 第一版交付范围
 
@@ -88,7 +92,7 @@ python3 -m agent_company work --config company.json --execute
 cp company.json company.local.json
 # 按 docs/integrations.md 配置所需适配器，再继续。
 python3 -m agent_company validate --config company.local.json
-python3 -m agent_company retry --config company.local.json --message-id example:cto:dots:task:1
+python3 -m agent_company retry --config company.local.json --message-id example:muse:dots:task:1
 python3 -m agent_company work --config company.local.json --execute
 python3 -m agent_company status --config company.local.json
 ```
@@ -101,11 +105,11 @@ python3 -m agent_company status --config company.local.json
 
 | 评论 | 发布位置 | 产生的交接 |
 |---|---|---|
-| `/company develop` | Issue 或 PR | 请求 dots 将开发任务交给 Codex |
-| `/company architecture` | Issue 或 PR | 请求 Astra 架构审查；Issue 固定当前默认分支提交，PR 固定当前 head |
-| `/company review` | PR | 请求 Astra 对当前 PR head 做代码审查 |
+| `/company develop` | Issue 或 PR | Muse 通知 dots，由 dots 分发给 Codex |
+| `/company architecture` | Issue 或 PR | Muse 通知 dots，由 dots 发起 Astra 架构审查；Issue 固定当前默认分支提交，PR 固定当前 head |
+| `/company review` | PR | Muse 通知 dots，由 dots 发起 Astra 对当前 PR head 的代码审查 |
 
-GitHub 路由工作流将结构化交接消息写回原 Issue / PR，并明确等待外部适配器。PR 的 CI 完成后，路由器只为与当前 PR head 对应的运行生成审查交接。
+GitHub 路由工作流先将 Muse → dots 的结构化交接消息写回原 Issue / PR，并明确等待外部适配器；这只是仓库侧的交接记录，不代表外部 Muse 已经运行或完成仓库管理接入。PR 的 CI 完成后，路由器只为与当前 PR head 对应的运行生成审查交接。
 
 架构审查针对固定提交中的设计文件；Issue 正文只提供需求背景和文件引用，可编辑正文不充当设计版本证据。Webhook 和 `ingest` 入口也会通过 GitHub 元数据读取必要的当前提交，无法核实则拒绝入队。
 
@@ -122,12 +126,12 @@ GitHub 路由工作流将结构化交接消息写回原 Issue / PR，并明确�
 ## 一个任务的完整闭环
 
 1. CEO 与 CTO 澄清目标和约束。
-2. CTO 在 Issue 中记录范围、依赖、验收标准和执行责任。
-3. Muse 监听事件，dots 把任务交给正确线程。
+2. CTO 确定范围、依赖、验收标准和执行责任，交由 Muse 管理对应 Issue。
+3. Muse 监听事件并通知 dots，由 dots 通知 Astra 或 Codex。
 4. 架构有实质变化时，由 Astra 6.2 / max 先做独立设计审查。
 5. Codex 组织开发，通过 CLI 委派适合 DeepSeek 的子任务，并负责集成验证。
-6. PR 提交实现、测试、必要文档和未覆盖项；CI 执行检查。
-7. Astra 审查当前 PR 提交，开发方修复后复审。
+6. Codex 准备代码、PR 内容、测试、文档和未覆盖项，经 dots 回传，由 Muse 创建或更新 PR；CI 执行检查。
+7. Astra 审查当前 PR 提交，结论经 dots → Muse 写回；需要修复时，Muse 通知 dots，再由 dots 通知 Codex。
 8. 授权的集成角色验收并合并；发布流程保存版本与产物证据。
 9. CTO 向 CEO 解释交付结果、剩余限制和需要裁定的事项。
 
@@ -151,7 +155,7 @@ GitHub 路由工作流将结构化交接消息写回原 Issue / PR，并明确�
 ## 原则
 
 - **仓库优先**：从仓库恢复上下文，将重要决定和证据写回仓库。
-- **责任明确**：每项工作都有负责人和验收条件；委派不会转移总负责人的交付责任。
+- **责任明确**：每项工作都有负责人和验收条件；委派、消息转发和 GitHub 代理操作不会转移交付或审查责任。
 - **少量并行**：默认最多 3 个活跃实施 PR，同一关键文件的冲突工作串行处理。
 - **审查独立**：架构与代码审查使用指定模型及推理等级，针对准确提交给结论。
 - **状态可信**：区分待分派、已投递、执行中、待审查、阻塞和已完成。

@@ -10,18 +10,38 @@
 
 | 连接 | 要确认的能力 | 验收证据 |
 |---|---|---|
-| GitHub → Muse | 事件来源、认证、仓库范围、实时订阅或实际轮询机制 | 真实事件标识、接收时间、重复投递处理 |
-| Muse → dots | 消息传递、关联任务、失败和重试 | 同一消息的接收回执与任务引用 |
+| GitHub ↔ Muse | 监听事件，管理 Issue / PR、评论与任务状态，核对仓库和权限 | 真实事件标识、接收时间、写回 URL、重复投递处理 |
+| Muse ↔ dots | 向 dots 通知任务，接收 dots 回传的结果与阻塞 | 同一消息的接收回执、因果关联与任务引用 |
 | dots → Astra 线程 | 创建独立线程、选择指定模型及 max、传入仓库上下文 | 线程引用、运行配置、绑定准确提交的审查结果 |
 | dots → Codex | 创建或接续开发任务、定位仓库和工作分支 | 实际任务引用、接收和开始记录 |
 | Codex → DeepSeek CLI | 安装位置、非交互输入、退出码和结果格式 | 受限子任务的补丁、日志摘要与验证 |
-| 执行方 → GitHub | 写回 Issue / PR / Review 所需权限 | 真实可读的回执、提交或审查 URL |
+| Astra / Codex → dots → Muse | 结果和原始执行证据经 dots 返回，由 Muse 写回 GitHub | 产出责任方、实际执行实例、受审提交、原始消息与最终记录 URL |
 
 上述条目是接入验收要求，不能因为配置中列出名称就标记为已连接。
 
+## 责任与消息分开
+
+CEO 与 CTO 的产品讨论、决策和验收属于治理关系。CTO 对任务定义与技术判断负责，Codex 对开发和 PR 内容负责，Astra 对独立审查内容负责；这些责任不因消息经过 Muse 或 dots 而改变。Muse 管理 GitHub 记录与状态，dots 通知 Astra 和 Codex，并接收执行结果。DeepSeek 的 CLI 子任务仍由 Codex 委派和检查。
+
+向外部桥接提供的消息中，`source_role` / `target_role` 只表示**本次传输**的两端；`payload.requested_role` 表示本次任务期望的执行角色，不表示总负责人，也不授予 GitHub 权限。实际责任和验收条件保存在 Issue 及[角色规则](roles.md)中。
+
+| 消息类型 | 允许的传输路径 |
+|---|---|
+| `task.request` | CTO → Muse → dots → Codex → DeepSeek；DeepSeek 这一步仅用于 Codex 委派的工程子任务 |
+| `review.request` | CTO → Muse → dots → Astra；GitHub 事件从 Muse → dots 开始 |
+| `task.result` | DeepSeek → Codex → dots → Muse → CTO；Muse 可向 dots 通知已记录的任务结果 |
+| `review.result` | Astra → dots → Muse → CTO；需要通知开发方时，由 Muse → dots → Codex 分发审查反馈 |
+| `task.blocked` | DeepSeek → Codex → dots → Muse → CTO，或 Astra → dots → Muse → CTO；Muse 可向 dots 通知阻塞 |
+
+表中的每个箭头是一条独立消息。CTO ↔ Muse 是任务输入和治理汇总的边界接口；CEO 与 CTO 的聊天不进入自动路由。Codex 以 `task.result` 返回交付及需要审查的信息，dots 转给 Muse 管理 PR，再由 GitHub 命令或 CI 事件产生经 Muse → dots 的审查请求。CTO → dots、Muse → Codex / Astra、Astra → CTO / Codex 等绕行会被协议拒绝。
+
+结果沿原链返回，是本版为完成写回闭环采用的接续方式。每次转发使用新的 `message_id`，保留 `correlation_id`，用 `causation_id` 关联上一条消息；桥接必须保存原始产出、执行实例及审查版本。转发方使用自己的来源凭据，不冒用产出角色的 token。审查内容、结论、受审 SHA 和模型配置不得由转发方改写；Muse 发布记录时同时保留原始消息关联和发布后的 GitHub URL。
+
+当前验证器约束单条消息的类型和允许路径，worker 只投递到该消息的目标适配器，**不会自动生成下一跳，也不自动强制整个任务的事件顺序**。dots / Muse 桥接负责接续、去重及先保存记录再分发；这仍须在真实接入中验收。Muse 代理发布的评论也不等同于独立 GitHub 身份的正式 Review，不能替代模型执行证据或独立集成判断。
+
 ## 本地配置和连接状态
 
-仓库中的 `company.json` 是可公开的策略配置，七个外部角色默认均为 `unconfigured`。本地连接放入被 Git 忽略的 `company.local.json`：
+仓库中的 `company.json` 是可公开的策略配置，七个角色适配条目默认均为 `unconfigured`。本地连接放入被 Git 忽略的 `company.local.json`：
 
 ```bash
 cp company.json company.local.json
@@ -29,7 +49,9 @@ python3 -m agent_company validate --config company.local.json
 python3 -m agent_company doctor --config company.local.json
 ```
 
-`doctor` 只检查本地配置、可执行文件和所需环境变量，不联网认证。`configured_not_verified` 表示配置存在，不能解释成模型已连接。默认配置运行 `doctor` 会返回退出码 3，提示尚有待配置角色。
+`doctor` 只检查本地配置、可执行文件和所需环境变量，不联网认证。`configured_not_verified` 表示配置存在，不能解释成模型已连接。它保留七个角色的真实配置状态，并用 `has_incoming_route` 标明是否存在到该角色的投递路径；总退出码只计算这些接收角色。默认配置运行 `doctor` 会返回退出码 3，提示尚有待配置目标。
+
+配置保留七个角色条目以兼容既有配置；CEO 是治理角色，没有自动投递路径，可以保持 `unconfigured`，不会单独导致 `doctor` 退出 3。CTO 适配器用于上述治理汇总接口；若只接入部分链路，未配置的其他可投递目标仍会令全局检查返回 3。退出码 0 只表示全部投递目标通过本地配置检查，仍不是服务已运行或模型已认证的证明。
 
 服务和循环 worker 在启动时加载配置。修改连接后重启相关进程，再检查状态。队列数据库默认位于 `.state/company.sqlite3`，监听器和 worker 应使用同一个数据库。数据库永久绑定一个仓库；换仓时为整套入口与 worker 指定新的 `--db`，不要复用原队列。
 
@@ -69,7 +91,7 @@ python3 -m agent_company doctor --config company.local.json
 
 ```json
 {
-  "message_id": "example:cto:dots:task:1",
+  "message_id": "example:muse:dots:task:1",
   "status": "accepted",
   "external_id": "YOUR_REAL_TASK_OR_THREAD_ID"
 }
@@ -129,7 +151,7 @@ Webhook secret 为必需且至少 24 字符。角色回调 token 必须是 24–
 | `POST /webhooks/github` | 接收 GitHub 原始事件 | 验证 `X-Hub-Signature-256` 的 HMAC，以及仓库与事件约束 |
 | `POST /messages` | 接收可信桥接程序的结构化消息或结果 | `X-Agent-Role` 加对应角色的 Bearer token，消息 `source_role` 必须一致 |
 
-例如，Astra 回传消息使用 `X-Agent-Role: astra_review`、`Authorization: Bearer <Astra 自己的 token>`，且 JSON 的 `source_role` 为 `astra_review`。其他角色的有效 token 不能用于这一来源身份。
+例如，Astra 回传给 dots 的消息使用 `X-Agent-Role: astra_review`、`Authorization: Bearer <Astra 自己的 token>`，且 JSON 的 `source_role` 为 `astra_review`、`target_role` 为 `dots`。dots 接着转给 Muse 时，创建新消息，使用 dots 自己的 token，并将本跳来源和目标设为 `dots` / `muse`。其他角色的有效 token 不能用于冒充 Astra 的来源身份。
 
 Webhook 路径还需要 `X-GitHub-Event` 和 `X-GitHub-Delivery`。Webhook 和 CLI `ingest` 共享可信 GitHub 元数据读取逻辑：按需查询当前 PR head 或默认分支 SHA，不采信输入中自行附加的提交上下文。可选环境变量 `AGENT_COMPANY_GITHUB_TOKEN` 只用于读取仓库元数据；公开仓可不配置，私有仓或限流场景提供具有对应读取权限的凭据。无法核实元数据时不入队，Webhook 返回可重试的 503。
 
@@ -149,11 +171,17 @@ python3 -m agent_company work --config company.local.json --execute --loop
 
 ```bash
 python3 -m agent_company status --config company.local.json
-python3 -m agent_company retry --config company.local.json --message-id example:cto:dots:task:1
+python3 -m agent_company retry --config company.local.json --message-id example:muse:dots:task:1
 python3 -m agent_company work --config company.local.json --execute
 ```
 
 示例 ID 仅适用于 README 中加入的示例任务；真实事件使用其实际 ID。一般投递故障会按 worker 策略重试，最终失败或被阻塞的投递需在解除原因后显式恢复。
+
+### 从旧路由升级
+
+本轮保留 JSON 的 `schema_version: 1`，收紧组织路由策略。已入队的旧 CTO → dots、Astra → CTO 等消息不会被静默改写成新来源或新目标；执行 worker 时，不符合当前协议的消息会进入 `blocked`，不会调用适配器或反复等待租约超时。
+
+操作者应核对该任务是否仍需要执行、是否已在外部产生副作用，再按新路径建立新的消息 ID，保留原关联，并将旧 ID 记入 `causation_id`。原始消息继续作为历史记录保留。对同一旧消息反复运行 `retry` 不能改变它的路径，也不能解除协议阻塞；不要直接修改状态库中的消息正文来伪造历史。
 
 ## GitHub 评论交接与 Muse 接续
 
@@ -162,6 +190,8 @@ python3 -m agent_company work --config company.local.json --execute
 人工评论命令的消息 ID 固定由仓库、`comment.id` 和命令构成，不包含实时 head；`/company review` 与 `/company architecture` 在首次接收时把当时的 SHA 持久绑定到任务。同一评论重放时，即使分支已前进，仍沿用首个任务；需要审查新提交时，应新发一条命令评论。Webhook 和 CLI `ingest` 使用队列的 `put_github_event` 保留首次绑定，Actions 保留首次写回的交接评论。自动 PR 审查仍按 PR 编号与 head SHA 区分任务，新 head 会产生新任务。其他回调继续遵守消息不可变约束，不能用相同 ID 替换原消息内容。
 
 写回的交接记录表示“等待外部适配器”，不表示 Muse 已运行、dots 已建线程或 Codex 已开工。核心没有调用 ChatGPT dots 的私有接口。外部 Muse 或操作者自有桥接程序应读取这些记录，并按消息 ID 去重后投递。
+
+Actions 路由器和 webhook 规范化器使用 `muse` 作为 GitHub → dots 交接的逻辑来源，代表 Muse 的 GitHub 入口边界；这个字段本身不证明真实 Muse 客户端已经参与。正式接入后，Muse 还应消费 dots 回传并管理对应 Issue / PR，不能只部署单向监听就宣称闭环完成。
 
 使用 `GITHUB_TOKEN` 创建的 Issue 评论不会再触发另一次 `issue_comment` Actions 运行。因此，不要把机器人评论作为工作流递归执行机制；真实接续需要外部监听、轮询或已明确配置的其他入口。[GitHub 官方说明](https://docs.github.com/en/actions/concepts/security/github_token)
 
@@ -175,7 +205,7 @@ python3 -m agent_company work --config company.local.json --execute
 2. 实际模型及推理配置的可核对记录；
 3. 受审 PR head SHA 或设计提交；
 4. 审查发现、最终结论和未验证项；
-5. 写回对应 GitHub Issue 或 PR 的记录。
+5. 结果由 Astra → dots → Muse 回传，再由 Muse 写回对应 GitHub Issue 或 PR 的记录。
 
 本地测试可以检查错误模型或非 max 被拒绝，但不能证明真实提供方使用了指定模型。测试适配器和演示回执必须保持可辨识，不作为生产审查凭证。
 

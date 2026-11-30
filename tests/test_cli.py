@@ -20,7 +20,14 @@ class CliTests(unittest.TestCase):
         demo = self.run_cli("demo")
         self.assertEqual(demo.returncode, 0, demo.stderr)
         result = json.loads(demo.stdout)
-        self.assertEqual(result["messages_delivered"], 6)
+        hops = result["transport_hops"]
+        self.assertEqual(result["messages_delivered"], len(hops))
+        self.assertEqual([(hop["source_role"], hop["target_role"]) for hop in hops
+                          if hop["kind"] == "review.result"],
+                         [("astra_review", "dots"), ("dots", "muse"), ("muse", "cto")])
+        self.assertEqual([(hop["source_role"], hop["target_role"]) for hop in hops
+                          if hop["kind"] == "task.request"],
+                         [("cto", "muse"), ("muse", "dots"), ("dots", "codex"), ("codex", "deepseek")])
         self.assertTrue(result["duplicate_rejected"])
         self.assertFalse(result["external_models_invoked"])
 
@@ -39,6 +46,40 @@ class CliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             result = self.run_cli("work", "--loop", "--db", str(Path(tmp) / "queue.sqlite3"))
             self.assertEqual(result.returncode, 2)
+
+    def test_doctor_checks_delivery_targets_without_requiring_a_ceo_bridge(self):
+        default = self.run_cli("doctor")
+        self.assertEqual(default.returncode, 3, default.stderr)
+        config = json.loads((ROOT / "company.json").read_text())
+        targets = {"cto", "muse", "dots", "astra_review", "codex", "deepseek"}
+        command = {"kind": "command", "argv": [sys.executable]}
+        for role in targets:
+            config["adapters"][role] = command.copy()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "company.json"
+            path.write_text(json.dumps(config))
+            ready = self.run_cli("doctor", "--config", str(path))
+            self.assertEqual(ready.returncode, 0, ready.stderr)
+            result = json.loads(ready.stdout)
+            self.assertEqual(result["bridges"]["ceo"]["state"], "unconfigured")
+            self.assertFalse(result["bridges"]["ceo"]["has_incoming_route"])
+            self.assertEqual({role for role, bridge in result["bridges"].items()
+                              if bridge["has_incoming_route"]}, targets)
+            self.assertFalse(result["model_connections_verified"])
+            for role in sorted(targets):
+                with self.subTest(unconfigured_target=role):
+                    config["adapters"][role] = {"kind": "unconfigured"}
+                    path.write_text(json.dumps(config))
+                    missing = self.run_cli("doctor", "--config", str(path))
+                    self.assertEqual(missing.returncode, 3, missing.stderr)
+                    self.assertEqual(json.loads(missing.stdout)["bridges"][role]["state"], "unconfigured")
+                    config["adapters"][role] = command.copy()
+            config["adapters"]["codex"] = {"kind": "command", "argv": [str(Path(tmp) / "missing-cli")]}
+            path.write_text(json.dumps(config))
+            unavailable = self.run_cli("doctor", "--config", str(path))
+            self.assertEqual(unavailable.returncode, 3, unavailable.stderr)
+            self.assertEqual(json.loads(unavailable.stdout)["bridges"]["codex"]["state"],
+                             "executable_not_on_path_or_absolute_path_missing")
 
     def test_missing_config_is_readable_failure(self):
         result = self.run_cli("validate", "--config", "missing-test-only.json")

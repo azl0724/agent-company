@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 
 from .adapters import AdapterError, AdapterUnavailable, deliver
-from .protocol import validate_message
+from .protocol import ProtocolError, validate_message
 
 
 def work_once(store, config: dict, *, execute: bool = False, worker_id: str | None = None, base_dir=".") -> dict:
@@ -20,9 +20,17 @@ def work_once(store, config: dict, *, execute: bool = False, worker_id: str | No
     claimed = store.claim(worker_id, lease_seconds=330)
     if claimed is None:
         return {"state": "idle"}
-    message = validate_message(claimed["message"], repository=config["repository"])
     token = claimed["lease_token"]
-    mid = message["message_id"]
+    mid = claimed["message"]["message_id"]
+    try:
+        message = validate_message(claimed["message"], repository=config["repository"])
+    except ProtocolError as exc:
+        # Old queues can contain routes that a newer policy no longer permits.
+        # Keep their immutable bodies for audit, release the lease, and let the
+        # operator create a new handoff instead of silently rerouting history.
+        reason = ("Message rejected by current protocol: " + str(exc))[:4_000]
+        store.block(mid, worker_id, reason, lease_token=token)
+        return {"message_id": mid, "state": "blocked", "reason": reason}
     try:
         receipt = deliver(message, config["adapters"][message["target_role"]], base_dir)
         store.ack(mid, worker_id, {**receipt, "lease_token": token})

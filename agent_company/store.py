@@ -48,7 +48,7 @@ def _repository(value: Any) -> str:
         validate_message({
             "schema_version": 1, "message_id": "queue:repository:validation",
             "repository": value, "correlation_id": "queue:repository",
-            "kind": "task.request", "source_role": "cto", "target_role": "dots",
+            "kind": "task.request", "source_role": "muse", "target_role": "dots",
             "payload": {},
         })
     except ProtocolError as exc:

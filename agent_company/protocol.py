@@ -31,33 +31,37 @@ _IDENTIFIER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+\-]{0,191}\Z")
 _REPOSITORY = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,99}/[A-Za-z0-9_.-]{1,100}\Z")
 _SHA = re.compile(r"[0-9a-f]{40}\Z")
 
-# Routing permissions are deliberately separate from transport identities.
-# Muse can relay validated GitHub events to dots; dots cannot bypass Codex and
-# assign implementation work directly to its deputy.
+# These are permitted transport hops, not the responsibility hierarchy.
+# Muse manages GitHub records; dots dispatches to Codex and Astra. CEO/CTO
+# governance is outside the automatic route graph, with CTO/Muse as its boundary.
+# Codex reports review-ready work as task.result; Muse records the PR before a
+# GitHub command/CI event creates the review.request. A permitted hop alone does
+# not prove that the preceding hops, record write, or task acceptance happened.
 _ROUTES = {
     "task.request": {
-        ("ceo", "cto"), ("cto", "dots"), ("muse", "dots"),
+        ("cto", "muse"), ("muse", "dots"),
         ("dots", "codex"), ("codex", "deepseek"),
     },
     "review.request": {
-        ("cto", "dots"), ("muse", "dots"), ("codex", "dots"),
-        ("dots", "astra_review"),
+        ("cto", "muse"), ("muse", "dots"), ("dots", "astra_review"),
     },
     "task.result": {
-        ("deepseek", "codex"), ("codex", "dots"), ("codex", "cto"),
-        ("dots", "cto"), ("muse", "dots"), ("cto", "ceo"),
+        ("deepseek", "codex"), ("codex", "dots"), ("dots", "muse"),
+        ("muse", "dots"), ("muse", "cto"),
     },
     "review.result": {
-        ("astra_review", "dots"), ("astra_review", "cto"),
-        ("astra_review", "codex"), ("dots", "cto"),
-        ("dots", "codex"), ("muse", "dots"),
+        ("astra_review", "dots"), ("dots", "muse"), ("muse", "cto"),
+        ("muse", "dots"), ("dots", "codex"),
     },
     "task.blocked": {
-        ("deepseek", "codex"), ("codex", "dots"), ("codex", "cto"),
-        ("astra_review", "dots"), ("astra_review", "cto"),
-        ("dots", "cto"), ("muse", "dots"), ("muse", "cto"), ("cto", "ceo"),
+        ("deepseek", "codex"), ("codex", "dots"), ("astra_review", "dots"),
+        ("dots", "muse"), ("muse", "dots"), ("muse", "cto"),
     },
 }
+
+# Configuration retains governance roles, but only roles with an incoming hop
+# need delivery adapters. Keep operational checks aligned with the route policy.
+DELIVERY_TARGET_ROLES = frozenset(target for hops in _ROUTES.values() for _, target in hops)
 
 
 class ProtocolError(ValueError):
@@ -202,8 +206,10 @@ def validate_message(message: dict[str, Any], repository: str | None = None) -> 
             raise ProtocolError("payload.requested_role must be a known role")
         if kind == "task.request" and requested == "astra_review":
             raise ProtocolError("Astra review work must use review.request with the pinned review profile")
-        if kind == "task.request" and source == "muse" and requested not in {"codex", "cto"}:
-            raise ProtocolError("Muse implementation requests must route through Codex or CTO")
+        if kind == "task.request":
+            expected = "deepseek" if (source, target) == ("codex", "deepseek") else "codex"
+            if requested != expected:
+                raise ProtocolError(f"task.request requested_role must be {expected} for this route")
         if kind == "review.request" and requested != "astra_review":
             raise ProtocolError("review.request requested_role must be astra_review")
     if kind in {"review.request", "review.result"}:

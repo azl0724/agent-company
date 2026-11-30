@@ -1,14 +1,14 @@
 {
   "schema_version": 1,
-  "message_id": "example:cto:dots:task:1",
+  "message_id": "example:muse:dots:task:1",
   "repository": "azl0724/agent-company",
   "correlation_id": "example:issue:1",
   "kind": "task.request",
-  "source_role": "cto",
+  "source_role": "muse",
   "target_role": "dots",
   "payload": {
     "requested_role": "codex",
-    "objective": "Example only: implement the CTO-approved task linked in the real Issue",
+    "objective": "Example only: Muse relays the CTO-approved Issue to dots for Codex implementation",
     "acceptance_criteria": ["Changes have tests", "Independent review applies to the current head commit"],
     "example": true
   }

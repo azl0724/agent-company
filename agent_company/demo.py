@@ -10,29 +10,42 @@ from .store import SQLiteStore
 
 def run_demo(repository: str) -> dict:
     head = "a" * 40
-    messages = [
-        {"schema_version": 1, "message_id": "demo:cto:dots", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "task.request", "source_role": "cto",
-         "target_role": "dots", "payload": {"requested_role": "codex", "objective": "Offline demo only"}},
-        {"schema_version": 1, "message_id": "demo:dots:codex", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "task.request", "source_role": "dots",
-         "target_role": "codex", "payload": {"objective": "Offline demo only"}},
-        {"schema_version": 1, "message_id": "demo:codex:deepseek", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "task.request", "source_role": "codex",
-         "target_role": "deepseek", "payload": {"objective": "Offline demo only"}},
-        {"schema_version": 1, "message_id": "demo:deepseek:codex", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "task.result", "source_role": "deepseek",
-         "target_role": "codex", "payload": {"summary": "Simulated implementation result; not real code delivery"}},
-        {"schema_version": 1, "message_id": "demo:dots:review", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "review.request", "source_role": "dots",
-         "target_role": "astra_review", "payload": {"review_type": "code", "head_sha": head,
-          "model": "gpt-6.2-astra", "reasoning_effort": "max"}},
-        {"schema_version": 1, "message_id": "demo:review:cto", "repository": repository,
-         "correlation_id": "demo:issue:1", "kind": "review.result", "source_role": "astra_review",
-         "target_role": "cto", "payload": {"reviewed_sha": head, "model": "gpt-6.2-astra",
-          "reasoning_effort": "max", "outcome": "approve", "blocking_findings": 0,
-          "evidence_url": "https://github.com/" + repository + "/issues/1"}},
-    ]
+    messages = []
+
+    def add(kind: str, source: str, target: str, payload: dict) -> None:
+        message = {
+            "schema_version": 1, "message_id": f"demo:{len(messages) + 1}:{source}:{target}",
+            "repository": repository, "correlation_id": "demo:issue:1", "kind": kind,
+            "source_role": source, "target_role": target, "payload": deepcopy(payload),
+        }
+        if messages:
+            message["causation_id"] = messages[-1]["message_id"]
+        messages.append(message)
+
+    # Governance supplies the task to Muse. Each envelope describes only one
+    # transport hop; forwarding does not transfer delivery accountability.
+    task = {"requested_role": "codex", "objective": "Offline demo only"}
+    add("task.request", "cto", "muse", task)
+    add("task.request", "muse", "dots", task)
+    add("task.request", "dots", "codex", task)
+    add("task.request", "codex", "deepseek", {**task, "requested_role": "deepseek"})
+    result = {"summary": "Simulated implementation result; not real code delivery"}
+    add("task.result", "deepseek", "codex", result)
+    add("task.result", "codex", "dots", result)
+    add("task.result", "dots", "muse", result)
+
+    # Muse would record the PR in GitHub before emitting its review request.
+    # This demo constructs synthetic inputs; it does not perform those actions.
+    review = {"review_type": "code", "head_sha": head, "requested_role": "astra_review",
+              "model": "gpt-6.2-astra", "reasoning_effort": "max"}
+    add("review.request", "muse", "dots", review)
+    add("review.request", "dots", "astra_review", review)
+    findings = {"reviewed_sha": head, "model": "gpt-6.2-astra",
+                "reasoning_effort": "max", "outcome": "approve", "blocking_findings": 0,
+                "evidence_url": "https://github.com/" + repository + "/issues/1"}
+    add("review.result", "astra_review", "dots", findings)
+    add("review.result", "dots", "muse", findings)
+    add("review.result", "muse", "cto", findings)
     with tempfile.TemporaryDirectory(prefix="agent-company-demo-") as tmp:
         store = SQLiteStore(str(Path(tmp) / "demo.sqlite3"))
         try:
@@ -48,6 +61,8 @@ def run_demo(repository: str) -> dict:
             validate_review(messages[-1], head, repository=repository)
             return {"mode": "offline_simulation", "external_models_invoked": False,
                     "repository_changed": False, "messages_delivered": delivered,
+                    "transport_hops": [{key: message[key] for key in ("kind", "source_role", "target_role")}
+                                       for message in messages],
                     "duplicate_rejected": duplicate_rejected,
                     "review_contract": {"model": "gpt-6.2-astra", "reasoning_effort": "max",
                                         "head_sha_checked": True},
