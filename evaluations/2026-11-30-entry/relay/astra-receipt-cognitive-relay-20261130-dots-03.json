@@ -1,0 +1,23 @@
+{
+  "message_id": "cognitive-relay-20261130-dots-03",
+  "observed_at": "2026-11-30T03:29:36.526089+00:00",
+  "mode": "session_in_thread_exercise",
+  "actual_sender_thread": "/root/relay_dots",
+  "actual_receiver_thread": "/root/entry_retest_astra",
+  "source_role": "dots",
+  "target_role": "astra_review",
+  "message_kind": "review.request",
+  "causation_id": "cognitive-relay-20261130-muse-02",
+  "correlation_id": "cognitive-relay-20261130",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "source_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-out-cognitive-relay-20261130-dots-03.json",
+  "saved_raw_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/astra-in-cognitive-relay-20261130-dots-03.json",
+  "raw_sha256": "3b07ffc13d5478dd597a0cf291bbb277ef53f33651214af336e2b7faf8c2d444",
+  "saved_raw_byte_identical": true,
+  "source_role_matches_actual_sender_context": true,
+  "actual_delivery_observation": "This thread was activated by the named dots thread and read the original envelope at the supplied path. The current hop uses the latest relay_provenance entry. The flat sender and target fields of the preserved Codex payload refer to the earlier development result.",
+  "incoming_validate_message": "PASS",
+  "fixed_validator_sha256": "23652086f4aaeff220afa73f763f7840666d45091e586b07dcb38068d8ead527",
+  "scope": "Session collaboration receipt only. Sender authentication by a production provider and business acceptance are outside this evidence."
+}

@@ -1,0 +1,17 @@
+{
+  "message_id": "cognitive-relay-20261130-deepseek-01",
+  "actual_sender_thread": "/root/entry_retest_deepseek",
+  "actual_receiver_thread": "/root/entry_retest_codex",
+  "source_role": "deepseek",
+  "target_role": "codex",
+  "observed_at": "2026-11-30T03:23:29.311978+00:00",
+  "mode": "session_in_thread_exercise",
+  "correlation_id": "cognitive-relay-20261130",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "input_sha256": "11eff017a523c98ca38c69f9ac5d0f1078bd548fee48312d1d3f7459271e0c0d",
+  "overall_delivery_responsible_role": "codex",
+  "subtask_responsible_role": "deepseek",
+  "receipt_scope": "Actually read original result and deputy evidence; quote correctness independently checked before integration.",
+  "production_provider_executed": false
+}

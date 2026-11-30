@@ -1,0 +1,22 @@
+{
+  "message_id": "cognitive-relay-20261130-dots-02",
+  "observed_at": "2026-11-30T03:25:15.318200+00:00",
+  "actual_receiving_thread": "/root/relay_muse",
+  "actual_sending_thread": "/root/relay_dots",
+  "source_role": "dots",
+  "target_role": "muse",
+  "mode": "session_in_thread_exercise",
+  "source_envelope_path": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-out-cognitive-relay-20261130-dots-02.json",
+  "raw_sha256": "7dfbaf9a76991feb0dd07cf40f2bc91f369b83b099924b9fddcdbd4230360c6b",
+  "validation": {
+    "function": "agent_company.protocol.validate_message",
+    "result": "passed",
+    "validator_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+    "nonce_correlation_sha_responsibility_preserved": true
+  },
+  "content_author_role": "codex",
+  "actual_author_thread": "/root/entry_retest_codex",
+  "overall_delivery_responsible_role": "codex",
+  "input_metadata_note": "Payload sender/target fields preserve original Codex context; current hop is established by envelope and actual collaboration sender.",
+  "next_action": "Publish the unchanged Codex delivery as an authorized pending-review exercise record, then send a bounded independent review.request via dots."
+}

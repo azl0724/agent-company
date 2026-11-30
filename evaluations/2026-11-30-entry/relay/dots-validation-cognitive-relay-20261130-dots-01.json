@@ -1,0 +1,26 @@
+{
+  "observed_at": "2026-11-30T03:17:12.464856+00:00",
+  "validator": "agent_company.protocol.validate_message",
+  "validator_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "validator_file_matches_fixed_commit": true,
+  "repository_head": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "input_message_id": "cognitive-relay-20261130-muse-01",
+  "output_message_id": "cognitive-relay-20261130-dots-01",
+  "input_validation": "passed",
+  "output_validation": "passed",
+  "source_target_check": "muse -> dots then dots -> codex",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "correlation_id": "cognitive-relay-20261130",
+  "content_responsibility_preserved": "cto task definition; codex overall delivery",
+  "payload_preservation": "All incoming payload values preserved; one provenance entry appended.",
+  "route_basis": [
+    "START_HERE.md role table",
+    "docs/roles.md: dots and Muse",
+    "docs/handoff-checklist.md: minimal role inputs",
+    "agent_company/protocol.py:_ROUTES"
+  ],
+  "limits": [
+    "This validates envelope contracts and observed session routing only.",
+    "No production adapters or external model providers have been invoked or verified."
+  ]
+}

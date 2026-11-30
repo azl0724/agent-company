@@ -1,0 +1,23 @@
+{
+  "observed_at": "2026-11-30T03:19:18.519040+00:00",
+  "validator": "agent_company.protocol.validate_message",
+  "validator_head": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "actual_thread": "/root/entry_retest_codex",
+  "python_invocation": "python3 -B (no bytecode writes)",
+  "incoming_message_id": "cognitive-relay-20261130-dots-01",
+  "incoming_validation": "passed",
+  "outgoing_message_id": "cognitive-relay-20261130-codex-01",
+  "outgoing_validation": "passed",
+  "manual_checks": [
+    "Same nonce/correlation/head as original CTO envelope",
+    "Source/target match actual session dispatch role mapping",
+    "Readonly repository HEAD matches fixed commit and worktree is clean",
+    "Deputy scope is limited to first extract; Codex keeps overall responsibility"
+  ],
+  "proves": "Bounded envelope validation and in-session input consistency only",
+  "does_not_prove": [
+    "Provider authentication",
+    "Production delivery",
+    "Business task completion"
+  ]
+}

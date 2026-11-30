@@ -1,0 +1,16 @@
+{
+  "message_id": "cognitive-relay-20261130-codex-01",
+  "actual_sender_thread": "/root/entry_retest_codex",
+  "actual_target_thread": "/root/entry_retest_deepseek",
+  "protocol_source_role": "codex",
+  "protocol_target_role": "deepseek",
+  "tool": "collaboration.followup_task",
+  "envelope_path": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/codex-out-cognitive-relay-20261130-codex-01.json",
+  "instructions_path": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/instructions.md",
+  "observed_at": "2026-11-30T03:19:44.307521+00:00",
+  "tool_result_text": "",
+  "observation": "The tool call returned without displayed output or error. No target receipt or business result has yet been observed.",
+  "mode": "session_in_thread_exercise",
+  "business_task_complete": false,
+  "production_provider_executed": false
+}

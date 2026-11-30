@@ -1,0 +1,11 @@
+{
+  "message_id": "cognitive-relay-20261130-codex-02",
+  "actual_receiving_thread": "/root/relay_dots",
+  "actual_sending_thread": "/root/entry_retest_codex",
+  "observed_at": "2026-11-30T03:24:16.460130+00:00",
+  "mode": "session_in_thread_exercise",
+  "source_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/codex-out-cognitive-relay-20261130-codex-02.json",
+  "raw_saved_as": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-in-cognitive-relay-20261130-codex-02.json",
+  "raw_sha256": "cea20a63002b124f67e65c05eb43f2cca707753d03d999efc02b4a55e52aa25b",
+  "delivery_observation": "Received collaboration.followup_task from /root/entry_retest_codex with task.result; Codex authorship and verification claims remain attributable to Codex."
+}
