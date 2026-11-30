@@ -11,11 +11,13 @@
 | dots 分发与接续 | `adapters.dots` | 公开基线未配置；收件入口、任务查询和线程引用待绑定 | [#2](https://github.com/azl0724/agent-company/issues/2) |
 | Astra 独立线程 | `adapters.astra_review`；`gpt-6.2-astra / max` | 常驻链路未接入；单次协作会话的审查记录不能替代持续派发验收 | [#2](https://github.com/azl0724/agent-company/issues/2)、[#4](https://github.com/azl0724/agent-company/issues/4) |
 | Codex 开发执行 | `adapters.codex` | 公开基线未配置；实际客户端、接收实例及工作区待绑定 | [#3](https://github.com/azl0724/agent-company/issues/3) |
-| DeepSeek CLI | `adapters.deepseek`，由 Codex 委派 | 公开基线未配置；实际安装、调用参数、任务回执待核实 | [#3](https://github.com/azl0724/agent-company/issues/3) |
+| DeepSeek CLI | `adapters.deepseek`，由 Codex 委派；[原生只读调用器](native-harness.md) | 已核实官方 Harness 0.2.2-rc.5 安装及真实启动；当前诊断环境返回 MISSING_CREDENTIAL，尚无模型成功回执；公开基线仍未配置 | [#3](https://github.com/azl0724/agent-company/issues/3) |
 | CTO 治理汇总 | `adapters.cto`，或当前已授权沟通上下文 | 自动汇总适配器未配置；与 CEO 的已有对话不等同于该适配器 | [#4](https://github.com/azl0724/agent-company/issues/4) |
 | 独立集成角色 | 任务授权、角色与 GitHub 访问身份绑定 | 逐次核对是否独立于实现及实际权限；不存在由角色署名自动获得的合并权 | [#4](https://github.com/azl0724/agent-company/issues/4) |
 
 CEO 没有自动投递目标。`doctor` 保留其真实配置状态，但不要求虚假的 CEO 适配器。`doctor` 也不会查询提供方在线状态、认证真实客户端或证明监听正在运行。
+
+2026-11-30 的[运行环境实测记录](../evaluations/2026-11-30-runtime/observations.json)另行记录 Codex 本地初始化修复、云端认证结果与 GitHub webhook 自动化创建失败。连接器具备仓库读写权限，不代表自动化服务已经成功订阅；订阅失败没有创建后台监听任务。
 
 ## 接入时登记什么
 

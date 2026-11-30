@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "kind": "native_runtime_connectivity_observations",
+  "observed_on": "2026-11-30",
+  "repository": "azl0724/agent-company",
+  "baseline_sha": "d573c59fe5a9d4c5406ff959eebdfa4dddaef841",
+  "observer": "CTO ChatGPT session and explicitly delegated diagnostic threads",
+  "production_muse_dots_chain_verified": false,
+  "github": {
+    "connected_login": "azl0724",
+    "plugin_installed_and_enabled": true,
+    "repository_access_verified": true,
+    "installation_repository_selection": "all",
+    "installation_events_include": [
+      "issues",
+      "issue_comment",
+      "pull_request",
+      "pull_request_review"
+    ],
+    "event_automation_attempt": {
+      "source": "automations.create result followed by automations.peek",
+      "requested_trigger": "github.pull_request",
+      "repository": "azl0724/agent-company",
+      "status": "ERROR",
+      "message": "Webhook connectors could not be validated before creation.",
+      "task_created": false,
+      "task_id": null,
+      "automations_after_attempt": 0,
+      "background_listener_running": false,
+      "interpretation": "The automation service rejected connector validation. Existing GitHub repository access is working; no claim that installing or reconnecting GitHub will resolve this service failure."
+    }
+  },
+  "codex": {
+    "cli_version": "0.172.0-alpha.2",
+    "local_login_status_reports_logged_in": true,
+    "native_exec": {
+      "status": "blocked_before_model_start",
+      "sqlite_home_and_log_dir_overrides_applied": true,
+      "state_database_creation_succeeded": true,
+      "exit_code": 1,
+      "stdout_bytes": 0,
+      "answer_bytes": 0,
+      "remaining_error": "Read-only file system (os error 30)",
+      "source_supported_blocker": "Matching CLI source requires read/write/create access to CODEX_HOME/installation_id; current installation metadata directory is mounted read-only.",
+      "exact_failing_syscall_confirmed": false,
+      "source_commit": "3abf31016e5dce07567454292571151829135df0",
+      "protected_environment_modified": false
+    },
+    "cloud_cli": {
+      "command": "codex cloud list --json --limit 20",
+      "status": "blocked_by_cloud_authentication",
+      "exit_code": 1,
+      "http_status": 401,
+      "environment_ids_discovered": [],
+      "task_ids_discovered": [],
+      "task_submitted": false,
+      "credentials_read_or_copied": false
+    },
+    "model_acknowledgement_received": false
+  },
+  "deepseek": {
+    "official_package": "@deepseek-ai/dsh",
+    "installed_version": "0.2.2-rc.5",
+    "official_tag": "dsh-v0.2.2-rc.5",
+    "official_source_commit": "9c2670d3bce5275e0d1610272958121af87787bb",
+    "node_requirement": ">=24.9.0",
+    "npm_integrity": "sha512-cNbp12tLYLUTXaVli7zwwMjzmmEVCD1PRldg4oKtXM4+lFYckcaliMS2PU/FoThB4iAN/fKOSID0nrtRZU4Gjw==",
+    "version_and_headless_help_exit_code": 0,
+    "native_probe": {
+      "permission_mode": "read-only",
+      "approval_policy": "never",
+      "exit_code": 1,
+      "session_id": "session-24b1a68b-9a3d-4af2-ae67-8b4db186469d",
+      "final_reason": "error",
+      "final_error_code": "MISSING_CREDENTIAL",
+      "answer_empty": true,
+      "model_acknowledgement_received": false
+    },
+    "user_desktop_login_available_in_this_runtime": false,
+    "authenticated_model_catalog_verified": false,
+    "bridge_negative_smoke": {
+      "implementation": "agent_company.deepseek_bridge",
+      "native_version": "0.2.2-rc.5",
+      "base_sha": "d573c59fe5a9d4c5406ff959eebdfa4dddaef841",
+      "configured_model_for_negative_probe": "deepseek-flash",
+      "authenticated_model_catalog_verified": false,
+      "model_execution_succeeded": false,
+      "first_exit_code": 1,
+      "first_stdout_bytes": 0,
+      "first_diagnostic": "deepseek-bridge: NATIVE_MISSING_CREDENTIAL",
+      "result_kind": "task.blocked",
+      "replay_exit_code": 1,
+      "replay_stdout_bytes": 0,
+      "replay_diagnostic": "deepseek-bridge: PRIOR_RUN_BLOCKED_OR_UNCERTAIN_REQUIRES_OPERATOR_CHECK"
+    }
+  },
+  "remaining_binding_requirements": [
+    "Actual Muse listener instance and its authorized route to the user's actual dot",
+    "Actual dot activity/task references, including Astra model/effort evidence",
+    "Authorized Codex runtime with accepted authentication and a real workspace/environment",
+    "DeepSeek Harness authentication and exact model catalog ID in the selected runtime"
+  ]
+}
