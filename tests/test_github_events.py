@@ -353,7 +353,10 @@ class RouterTests(unittest.TestCase):
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertNotIn("download-artifact", text)
         self.assertNotIn("pull_request.head", text)
-        self.assertIn("pull-requests: read", text)
+        self.assertRegex(text, r"(?m)^  pull-requests: write$")
+        self.assertRegex(text, r"(?m)^  issues: write$")
+        self.assertRegex(text, r"(?m)^  contents: read$")
+        self.assertRegex(text, r"(?m)^          persist-credentials: false$")
 
     def test_main_validates_full_company_config_before_routing(self):
         with tempfile.TemporaryDirectory() as directory:
