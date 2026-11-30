@@ -12,7 +12,8 @@ on:
 permissions:
   contents: read
   issues: write
-  pull-requests: read
+  # The shared issue-comment API also writes to PR timelines.
+  pull-requests: write
 
 concurrency:
   # Serialize retries of ONE delivery, not all events; a global concurrency
