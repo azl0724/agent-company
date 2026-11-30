@@ -1,0 +1,26 @@
+{
+  "observed_at": "2026-11-30T03:28:14.595212+00:00",
+  "validator": "agent_company.protocol.validate_message",
+  "validator_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "validator_file_matches_fixed_commit": true,
+  "input_message_id": "cognitive-relay-20261130-muse-02",
+  "output_message_id": "cognitive-relay-20261130-dots-03",
+  "input_validation": "passed",
+  "output_validation": "passed",
+  "saved_output_revalidation": "passed",
+  "source_target_check": "muse -> dots then dots -> astra_review",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "correlation_id": "cognitive-relay-20261130",
+  "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "content_responsibility_preserved": "CTO task definition; DeepSeek first-item source; Codex overall delivery; Astra limited independent review responsibility.",
+  "payload_preservation": "All incoming payload values preserved; one provenance entry appended.",
+  "review_input_comment": "https://github.com/azl0724/agent-company/pull/7#issuecomment-7267883784",
+  "review_input_comment_readback_checked": true,
+  "review_scope": "Only the two read-only responsibility excerpts in the recorded comment and their capability declarations; not a complete architecture audit, PR code approval, or production integration acceptance.",
+  "record_destination_pr_head_is_not_reviewed_head": true,
+  "runtime_check_evidence": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-runtime-check-cognitive-relay-20261130-dots-03.json",
+  "limits": [
+    "No independent provider attestation; session configuration evidence has its stated scope.",
+    "No PR approval or production end-to-end acceptance."
+  ]
+}

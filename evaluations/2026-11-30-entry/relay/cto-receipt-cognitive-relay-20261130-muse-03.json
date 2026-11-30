@@ -1,0 +1,14 @@
+{
+  "actual_receiver_thread": "/root",
+  "actual_sender_thread": "/root/relay_muse",
+  "role": "cto",
+  "message_id": "cognitive-relay-20261130-muse-03",
+  "received_via": "collaboration.send_message",
+  "received_at": "2026-11-30T03:37:35.445946+00:00",
+  "source_envelope": "muse-out-cognitive-relay-20261130-muse-03.json",
+  "stored_envelope": "cto-in-cognitive-relay-20261130-muse-03.json",
+  "protocol_validated": true,
+  "review_bound_to_fixed_excerpt_sha": true,
+  "limited_scope_only": true,
+  "external_provider_receipt": false
+}

@@ -1,0 +1,33 @@
+{
+  "observed_at": "2026-11-30T03:35:11.266171+00:00",
+  "validator": "agent_company.protocol.validate_message and validate_review",
+  "validator_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "validator_file_matches_fixed_commit": true,
+  "input_message_id": "cognitive-relay-20261130-astra-01",
+  "output_message_id": "cognitive-relay-20261130-dots-04",
+  "input_validation": "passed",
+  "output_validation": "passed",
+  "saved_output_revalidation": "passed",
+  "review_validation_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "review_validation_sha_meaning": "Pinned source excerpt/design snapshot, not PR #7 current head.",
+  "source_target_check": "astra_review -> dots then dots -> muse",
+  "raw_hash_matches_sender_announcement": true,
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "correlation_id": "cognitive-relay-20261130",
+  "content_responsibility_preserved": "Astra review authorship; Codex overall excerpt delivery; DeepSeek first excerpt; CTO task definition.",
+  "payload_preservation": "All incoming payload values preserved; one provenance entry appended.",
+  "review_markdown_unchanged": true,
+  "review_markdown_sha256": "3952a723a1880c919530d7cff6ee6212d1bb32ec0cc6e5c9d6d02c28440ecd7f",
+  "outcome_preserved": "approve",
+  "blocking_findings_preserved": 0,
+  "review_scope": "Only the two read-only responsibility excerpts in the recorded comment and their capability declarations; not a complete architecture audit, PR code approval, or production integration acceptance.",
+  "review_verification_evidence_read": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/astra-verification-cognitive-relay-20261130-astra-01.json",
+  "review_verification_evidence_sha256": "b2efea6d73786a49ec22f69d44fa7979a3d2cbdf4abb410994d92fba9dab6057",
+  "runtime_record_hash_matched": true,
+  "next_step": "Muse saves and reads back the final bounded review comment, then returns to CTO.",
+  "limits": [
+    "Limited approval applies only to two excerpts and capability wording.",
+    "Input evidence_url is the pending comment; final comment is not yet observed by dots.",
+    "No PR code/current-head approval, merge, production integration or independent GitHub identity acceptance."
+  ]
+}

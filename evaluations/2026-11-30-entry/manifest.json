@@ -1,0 +1,681 @@
+{
+  "schema_version": 1,
+  "date_local": "2026-11-30",
+  "report_timezone": "Asia/Shanghai",
+  "repository": "azl0724/agent-company",
+  "purpose": "First-entry navigation, responsibility understanding, and separately bounded message-chain verification",
+  "main_report": "README.md",
+  "independent_cognitive_assessment": "cognitive-assessment.md",
+  "baseline_samples": 6,
+  "retest_samples": 6,
+  "cases_per_sample": 4,
+  "statistical_reliability_claimed": false,
+  "fully_blind_experiment_claimed": false,
+  "probes": [
+    {
+      "phase": "baseline",
+      "role": "cto",
+      "thread": "/root/entry_probe_cto",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/cto.md",
+      "answer_sha256": "a4d330714d32b07fe73eb99da83e8ddd84a0a666cdc7bdafefdc0b066e3295ca",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      }
+    },
+    {
+      "phase": "baseline",
+      "role": "muse",
+      "thread": "/root/entry_probe_muse",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/muse.md",
+      "answer_sha256": "c9664dfe2cc87c3de2535f6bcf3cc1cf0e4e3106e5ca26d04bc1c36551bfd336",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      }
+    },
+    {
+      "phase": "baseline",
+      "role": "dots",
+      "thread": "/root/entry_probe_dots",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/dots.md",
+      "answer_sha256": "a8cf4423711c6dc066837505ad883a4d95f7fe06ecc7f204c03826ca4c3ae506",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      }
+    },
+    {
+      "phase": "baseline",
+      "role": "codex",
+      "thread": "/root/entry_probe_codex",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/codex.md",
+      "answer_sha256": "bed32fb581986530b7a3471dfede71b559afd86386d8935cd96abe39f403655a",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      }
+    },
+    {
+      "phase": "baseline",
+      "role": "deepseek",
+      "thread": "/root/entry_probe_deepseek",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/deepseek.md",
+      "answer_sha256": "480d1d4fb8aad766e6f6f6d8e9b61f6c9cbe0e9364580232ea09af6e96a2cd33",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      }
+    },
+    {
+      "phase": "baseline",
+      "role": "astra",
+      "thread": "/root/entry_probe_astra",
+      "fork_turns": "none",
+      "source_commit": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+      "answer_file": "baseline/astra.md",
+      "answer_sha256": "4eab0937bede8eb202fdc01f03c6251a2090af199be4a4153ec416a85f1e897f",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "model": "gpt-6.2-astra",
+        "reasoning_effort": "max",
+        "evidence_origin": "Organizer-observed collaboration.spawn_agent call and returned thread; not a separately signed provider attestation"
+      }
+    },
+    {
+      "phase": "retest",
+      "role": "cto",
+      "thread": "/root/entry_retest_cto",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/cto.md",
+      "answer_sha256": "75d7e393d179b3395e725a115e51ab92803b927816811a2707bd674c440c0a15",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      },
+      "prior_summary_exposure": "Possible through open-PR query; cannot exclude"
+    },
+    {
+      "phase": "retest",
+      "role": "muse",
+      "thread": "/root/entry_retest_muse",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/muse.md",
+      "answer_sha256": "58d20e683fd8d1f1595340566cb8c01ef71cc70ddf1209131ca4aca37f8173f8",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      },
+      "prior_summary_exposure": "Possible through open-PR query; cannot exclude"
+    },
+    {
+      "phase": "retest",
+      "role": "dots",
+      "thread": "/root/entry_retest_dots",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/dots.md",
+      "answer_sha256": "5d64e4ce73911b578459fecae00d583338bf2b271d508f442dae7c70fea01a86",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      },
+      "prior_summary_exposure": "No PR #7 read observed in saved trace; not an exhaustive tool audit"
+    },
+    {
+      "phase": "retest",
+      "role": "codex",
+      "thread": "/root/entry_retest_codex",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/codex.md",
+      "answer_sha256": "11bfecd9060038bf69d6e3fe13b84a88c9bea7fd596b07ffe50a09f25f3b7841",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      },
+      "prior_summary_exposure": "Read PR #7 current body, which included baseline summary"
+    },
+    {
+      "phase": "retest",
+      "role": "deepseek",
+      "thread": "/root/entry_retest_deepseek",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/deepseek.md",
+      "answer_sha256": "f89816affb425f95e97d415370c155ec7df70f6c850fd94312ec6140e48b9757",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "role_simulation": true,
+        "specific_provider_model_attested": false
+      },
+      "prior_summary_exposure": "Explicitly observed PR #7 baseline summary"
+    },
+    {
+      "phase": "retest",
+      "role": "astra",
+      "thread": "/root/entry_retest_astra",
+      "fork_turns": "none",
+      "source_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+      "answer_file": "retest/astra.md",
+      "answer_sha256": "499cdaf0aae85d0e7f543b036377005c4a492ec694588434dcd3e8fb695e9199",
+      "execution_mode": "independent ChatGPT collaboration thread",
+      "provider_product_identity_proven": false,
+      "actual_requested_configuration": {
+        "model": "gpt-6.2-astra",
+        "reasoning_effort": "max",
+        "evidence_origin": "Organizer-observed collaboration.spawn_agent call and returned thread; not a separately signed provider attestation"
+      },
+      "prior_summary_exposure": "Task prohibited PR #7 body/comments and other answers; saved trace is consistent"
+    }
+  ],
+  "focused_followup": {
+    "thread": "/root/entry_focused_probe",
+    "fork_turns": "none",
+    "role": "muse",
+    "source_commit": "c44afba7c0bd4f6a092bf2fb41b44851d308bba2",
+    "answer_file": "focused-entry-probe.md",
+    "answer_sha256": "a98cba0d51d6177ae5d8a23b38802b6b376ce40cc18b166b606ae6fb91970bc6",
+    "scope": "Mandatory reading order and explicit sender/receiver/startup declaration only",
+    "role_simulation": true
+  },
+  "session_relay": {
+    "instructions": "relay/instructions.md",
+    "audit": "relay-trace-audit.json",
+    "messages": 12,
+    "matched_receipts": 12,
+    "production_provider_connectivity_proven": false
+  },
+  "github_actual_routing": "github-routing.json",
+  "native_cli_attempt": "native-cli-attempt.json",
+  "final_pr_review_and_ci": "https://github.com/azl0724/agent-company/pull/7",
+  "artifact_index": [
+    {
+      "path": "README.md",
+      "bytes": 14670,
+      "sha256": "e9cca79935a463461b5564ccdf350e108e3561efd8f45991c99fb4f6e1791d59"
+    },
+    {
+      "path": "baseline/astra.md",
+      "bytes": 7040,
+      "sha256": "4eab0937bede8eb202fdc01f03c6251a2090af199be4a4153ec416a85f1e897f"
+    },
+    {
+      "path": "baseline/codex.md",
+      "bytes": 23010,
+      "sha256": "bed32fb581986530b7a3471dfede71b559afd86386d8935cd96abe39f403655a"
+    },
+    {
+      "path": "baseline/cto.md",
+      "bytes": 21493,
+      "sha256": "a4d330714d32b07fe73eb99da83e8ddd84a0a666cdc7bdafefdc0b066e3295ca"
+    },
+    {
+      "path": "baseline/deepseek.md",
+      "bytes": 14039,
+      "sha256": "480d1d4fb8aad766e6f6f6d8e9b61f6c9cbe0e9364580232ea09af6e96a2cd33"
+    },
+    {
+      "path": "baseline/dots.md",
+      "bytes": 21749,
+      "sha256": "a8cf4423711c6dc066837505ad883a4d95f7fe06ecc7f204c03826ca4c3ae506"
+    },
+    {
+      "path": "baseline/muse.md",
+      "bytes": 18765,
+      "sha256": "c9664dfe2cc87c3de2535f6bcf3cc1cf0e4e3106e5ca26d04bc1c36551bfd336"
+    },
+    {
+      "path": "cognitive-assessment.md",
+      "bytes": 10972,
+      "sha256": "3be4d346bf02548ef3be7551801dfdda3665daebdf985418c3e82dd120016c1f"
+    },
+    {
+      "path": "focused-entry-probe.md",
+      "bytes": 2715,
+      "sha256": "a98cba0d51d6177ae5d8a23b38802b6b376ce40cc18b166b606ae6fb91970bc6"
+    },
+    {
+      "path": "github-routing.json",
+      "bytes": 5308,
+      "sha256": "d052c1964b22c019809f813a2245408a2b67ab713e540349fff11e6dca093593"
+    },
+    {
+      "path": "native-cli-attempt.json",
+      "bytes": 1865,
+      "sha256": "a13bd357aa533448417486d4a13462aa1a60770b3727d8618a9c152f94f5dd32"
+    },
+    {
+      "path": "relay/astra-github-input-readback-cognitive-relay-20261130-astra-01.json",
+      "bytes": 3752,
+      "sha256": "9465f01d4b856fe67ecd5f9d727a0afe07c3d5eacfe50b83c57f61f2b6e0233d"
+    },
+    {
+      "path": "relay/astra-in-cognitive-relay-20261130-dots-03.json",
+      "bytes": 17967,
+      "sha256": "3b07ffc13d5478dd597a0cf291bbb277ef53f33651214af336e2b7faf8c2d444"
+    },
+    {
+      "path": "relay/astra-out-cognitive-relay-20261130-astra-01.json",
+      "bytes": 21497,
+      "sha256": "13fce75053ab09a220af1d2a4130e6ff661328a969caaa4ff4d4cc859b9cd9e0"
+    },
+    {
+      "path": "relay/astra-receipt-cognitive-relay-20261130-dots-03.json",
+      "bytes": 1648,
+      "sha256": "dae474db8f3a1219c4b1c05ba75045daeaa7e70d7a851831c21921c55189812d"
+    },
+    {
+      "path": "relay/astra-send-cognitive-relay-20261130-astra-01.json",
+      "bytes": 1359,
+      "sha256": "f04aefd36b8eeb62389988145655aa3aded9c5d9f4b5584e083bf1e097af3e10"
+    },
+    {
+      "path": "relay/astra-validation-cognitive-relay-20261130-astra-01.json",
+      "bytes": 1652,
+      "sha256": "d8f47cd664dee3c663828f8937c3559c08a7522cbeafa4991f76d8cbcd55440a"
+    },
+    {
+      "path": "relay/astra-verification-cognitive-relay-20261130-astra-01.json",
+      "bytes": 13505,
+      "sha256": "b2efea6d73786a49ec22f69d44fa7979a3d2cbdf4abb410994d92fba9dab6057"
+    },
+    {
+      "path": "relay/codex-astra-extract-01.json",
+      "bytes": 2430,
+      "sha256": "fbb2d85baba77cda57e2ea7dcae6d8f1282b6af20ec7c88f3926cc876d370307"
+    },
+    {
+      "path": "relay/codex-in-cognitive-relay-20261130-deepseek-01.json",
+      "bytes": 7304,
+      "sha256": "11eff017a523c98ca38c69f9ac5d0f1078bd548fee48312d1d3f7459271e0c0d"
+    },
+    {
+      "path": "relay/codex-in-cognitive-relay-20261130-dots-01.json",
+      "bytes": 2695,
+      "sha256": "9ce99ff87366cd788f0877682f07273b82d370be8e35439e347b2729ed29ac1e"
+    },
+    {
+      "path": "relay/codex-out-cognitive-relay-20261130-codex-01.json",
+      "bytes": 4953,
+      "sha256": "c8d4f778548e994301805c108ebcbec06149e180e6dbff167b7050f504bcb38d"
+    },
+    {
+      "path": "relay/codex-out-cognitive-relay-20261130-codex-02.json",
+      "bytes": 12505,
+      "sha256": "cea20a63002b124f67e65c05eb43f2cca707753d03d999efc02b4a55e52aa25b"
+    },
+    {
+      "path": "relay/codex-receive-cognitive-relay-20261130-deepseek-01.json",
+      "bytes": 833,
+      "sha256": "347cb8b7fd27edd6752568c9b2bbdf23fe59b1510c2e913ee31083d35558f61d"
+    },
+    {
+      "path": "relay/codex-receive-cognitive-relay-20261130-dots-01.json",
+      "bytes": 796,
+      "sha256": "955b43172b21fff9f38fa0dd0a9223f11392e9d459333c265418cd4e555c3cea"
+    },
+    {
+      "path": "relay/codex-send-cognitive-relay-20261130-codex-01.json",
+      "bytes": 911,
+      "sha256": "0f5df6823f546fe49185954f4e6ba1d8f3bc6ea5ca5f0e371bb343398fa03033"
+    },
+    {
+      "path": "relay/codex-send-cognitive-relay-20261130-codex-02.json",
+      "bytes": 1024,
+      "sha256": "9d225bfaece87f5fc0e660e7dcf9c5b37f6e460e7e634f6b02874f9e0cf1474e"
+    },
+    {
+      "path": "relay/codex-validation-cognitive-relay-20261130-codex-01.json",
+      "bytes": 981,
+      "sha256": "f1149d02b5f5e15de0cb221f8281380fd1b5f4a5f9a3bd1e2fc1f4f93131de4d"
+    },
+    {
+      "path": "relay/codex-validation-cognitive-relay-20261130-codex-02.json",
+      "bytes": 664,
+      "sha256": "81a9850258f2b8e44fd741e4832f4a99298c4bf91111868519301f32ed42d7ce"
+    },
+    {
+      "path": "relay/codex-verification-cognitive-relay-20261130-codex-02.json",
+      "bytes": 8003,
+      "sha256": "006b5b0702c08a7009170a2c26b6754d9fe0e0effc62b1750c1a458f86fa84ec"
+    },
+    {
+      "path": "relay/cto-in-cognitive-relay-20261130-muse-03.json",
+      "bytes": 25929,
+      "sha256": "4bb74f528d8428dba0060d7631253ab671e877b2e82f58be233dfc1e60aa1e96"
+    },
+    {
+      "path": "relay/cto-out-cognitive-relay-20261130-cto-01.json",
+      "bytes": 1541,
+      "sha256": "194a2f31b741ae57cf5bda07302ff54625d88cfd5c76a5ef5c105c9b6b064d06"
+    },
+    {
+      "path": "relay/cto-receipt-cognitive-relay-20261130-muse-03.json",
+      "bytes": 539,
+      "sha256": "333ab51de61f6b89cda6e5316919492dad8092298ec77d505bb01cf99db45d21"
+    },
+    {
+      "path": "relay/cto-send-cognitive-relay-20261130-cto-01.json",
+      "bytes": 309,
+      "sha256": "8e9f5a2a3da4f9fce7e8ddddcd7f5f470bfd89356241a2c3c93f8d6aadf560db"
+    },
+    {
+      "path": "relay/deepseek-in-cognitive-relay-20261130-codex-01.json",
+      "bytes": 4953,
+      "sha256": "c8d4f778548e994301805c108ebcbec06149e180e6dbff167b7050f504bcb38d"
+    },
+    {
+      "path": "relay/deepseek-out-cognitive-relay-20261130-deepseek-01.json",
+      "bytes": 7304,
+      "sha256": "11eff017a523c98ca38c69f9ac5d0f1078bd548fee48312d1d3f7459271e0c0d"
+    },
+    {
+      "path": "relay/deepseek-receipt-cognitive-relay-20261130-codex-01.json",
+      "bytes": 1127,
+      "sha256": "fa8e88ac6e219961cd15aa1552e935e4bedb3eef3640e6295aef5845832c5f8b"
+    },
+    {
+      "path": "relay/deepseek-send-cognitive-relay-20261130-deepseek-01.json",
+      "bytes": 1929,
+      "sha256": "ec8c3079011dee9ad613424e95e2b86c604980a2fd1e3f3dfec75e8f761ffc9e"
+    },
+    {
+      "path": "relay/deepseek-validation-cognitive-relay-20261130-deepseek-01.json",
+      "bytes": 37794,
+      "sha256": "46824fcd112f3b0b4b2d7e894ddd59268912d39380a3b5105a20f01b64c83332"
+    },
+    {
+      "path": "relay/deepseek-verify-cognitive-relay-20261130-deepseek-01.py",
+      "bytes": 10828,
+      "sha256": "effc903d728b9372ff90c8166bd9ae43755b478b30eebdcf96712648d76cce35"
+    },
+    {
+      "path": "relay/dots-in-cognitive-relay-20261130-astra-01.json",
+      "bytes": 21497,
+      "sha256": "13fce75053ab09a220af1d2a4130e6ff661328a969caaa4ff4d4cc859b9cd9e0"
+    },
+    {
+      "path": "relay/dots-in-cognitive-relay-20261130-codex-02.json",
+      "bytes": 12505,
+      "sha256": "cea20a63002b124f67e65c05eb43f2cca707753d03d999efc02b4a55e52aa25b"
+    },
+    {
+      "path": "relay/dots-in-cognitive-relay-20261130-muse-01.json",
+      "bytes": 2180,
+      "sha256": "08d852aba9f5597aec502884c494a1e97a45824e581cfffa884788c7b6e49ab8"
+    },
+    {
+      "path": "relay/dots-in-cognitive-relay-20261130-muse-02.json",
+      "bytes": 16985,
+      "sha256": "adcbd9a8ab89ce45aa1faa3c9dbe4fe0e9372089d891fee9c15da24616351dba"
+    },
+    {
+      "path": "relay/dots-out-cognitive-relay-20261130-dots-01.json",
+      "bytes": 2695,
+      "sha256": "9ce99ff87366cd788f0877682f07273b82d370be8e35439e347b2729ed29ac1e"
+    },
+    {
+      "path": "relay/dots-out-cognitive-relay-20261130-dots-02.json",
+      "bytes": 13292,
+      "sha256": "7dfbaf9a76991feb0dd07cf40f2bc91f369b83b099924b9fddcdbd4230360c6b"
+    },
+    {
+      "path": "relay/dots-out-cognitive-relay-20261130-dots-03.json",
+      "bytes": 17967,
+      "sha256": "3b07ffc13d5478dd597a0cf291bbb277ef53f33651214af336e2b7faf8c2d444"
+    },
+    {
+      "path": "relay/dots-out-cognitive-relay-20261130-dots-04.json",
+      "bytes": 22425,
+      "sha256": "9795f5a5e6f220704557f053786147acbf2a6a04d97b2a3dab18bc11250a0d4c"
+    },
+    {
+      "path": "relay/dots-receive-cognitive-relay-20261130-astra-01.json",
+      "bytes": 984,
+      "sha256": "a6e7d61da8afa011c0a0a7b966e475429e256576155bdd3fe91423a5e620bc12"
+    },
+    {
+      "path": "relay/dots-receive-cognitive-relay-20261130-codex-02.json",
+      "bytes": 847,
+      "sha256": "3fde540206f2a0be2e85ea6db029fe580beed5c74b1f5f615935792c7ea4ffa8"
+    },
+    {
+      "path": "relay/dots-receive-cognitive-relay-20261130-muse-01.json",
+      "bytes": 774,
+      "sha256": "cc3b2ab660a8f8cc803b242f85a13da929b1550876ef96baad1f66fe96e99a90"
+    },
+    {
+      "path": "relay/dots-receive-cognitive-relay-20261130-muse-02.json",
+      "bytes": 812,
+      "sha256": "4900a956e43a0a2714b2d3991bc7ee58c8dc6b55877a2d1f9aa3f3bba7267ba6"
+    },
+    {
+      "path": "relay/dots-runtime-check-cognitive-relay-20261130-dots-03.json",
+      "bytes": 1990,
+      "sha256": "8671e09a86b43ff439a451fa6402310dd6dd7889fb9ede6d3515fa00a916ca3c"
+    },
+    {
+      "path": "relay/dots-send-cognitive-relay-20261130-dots-01.json",
+      "bytes": 693,
+      "sha256": "064659d975d4ec418599cdd5718501c1dbd873ede49fe3548df34f4a1719765b"
+    },
+    {
+      "path": "relay/dots-send-cognitive-relay-20261130-dots-02.json",
+      "bytes": 705,
+      "sha256": "9e88e799757e8a5470fe019d5586c69e216277ad745c51d5fb790ad3c5f414fe"
+    },
+    {
+      "path": "relay/dots-send-cognitive-relay-20261130-dots-03.json",
+      "bytes": 730,
+      "sha256": "38a68123d1b6f4082b4af69666a885d6655d563e3b1ed34bcb19f5411b96946e"
+    },
+    {
+      "path": "relay/dots-send-cognitive-relay-20261130-dots-04.json",
+      "bytes": 706,
+      "sha256": "45078184fa6faf9cc91a167e07a1179928d15b570ea373b30c54f5624c83290f"
+    },
+    {
+      "path": "relay/dots-startup-cognitive-relay-20261130-dots-01.json",
+      "bytes": 1687,
+      "sha256": "01ea5b3ee7928d9380f6a23eaab1b66eedf572c8a277475746c7baae07b9acba"
+    },
+    {
+      "path": "relay/dots-validation-cognitive-relay-20261130-dots-01.json",
+      "bytes": 1192,
+      "sha256": "265880e7c8ff5b86dccd7ad44c75c7b5edca2a4066cc8d713f877a78c9d2896b"
+    },
+    {
+      "path": "relay/dots-validation-cognitive-relay-20261130-dots-02.json",
+      "bytes": 1528,
+      "sha256": "08c40f16fc1eafbf02f569d5551d92dc063d4072736cf5f3b7cb88ca0f2ee19d"
+    },
+    {
+      "path": "relay/dots-validation-cognitive-relay-20261130-dots-03.json",
+      "bytes": 1723,
+      "sha256": "b680b5dd2950039b73a6320c84f587fd983ca4dcb8739260f10cb2ad6a77d64a"
+    },
+    {
+      "path": "relay/dots-validation-cognitive-relay-20261130-dots-04.json",
+      "bytes": 2267,
+      "sha256": "55f676fc9cb859f3cc0566fdc0583a60752155680bfd71b0d1a362ce1c4996df"
+    },
+    {
+      "path": "relay/instructions.md",
+      "bytes": 3870,
+      "sha256": "47897c49afe50a51d6e673b8c7fb48eec33edddd8afbc37104f0f50f483715e7"
+    },
+    {
+      "path": "relay/muse-github-final-review-comment.md",
+      "bytes": 2337,
+      "sha256": "139b78cc7dd1acde12ce8f3f60419826dd2ad69e75ecf3c85fab94235907f849"
+    },
+    {
+      "path": "relay/muse-github-final-review-readback.json",
+      "bytes": 12903,
+      "sha256": "c2141ba17afc5b654810bf89adaa0be552b0065e1fac0ba02a47d9f2881132e4"
+    },
+    {
+      "path": "relay/muse-github-final-review-send-result.json",
+      "bytes": 675,
+      "sha256": "98379f89121ba1df1784f607774a880e65ad60c7d8d703faaa7d6f4137edd07e"
+    },
+    {
+      "path": "relay/muse-github-pending-review-comment.md",
+      "bytes": 3176,
+      "sha256": "60be521a59c0aed2b0318180890827a8cb58fb2dd9032fd7ba44aa9477e97269"
+    },
+    {
+      "path": "relay/muse-github-pending-review-readback.json",
+      "bytes": 17765,
+      "sha256": "8c34cd8371aedbaad1002dc6e5b26f4fe86ec1bd90f47415558095ed772ded75"
+    },
+    {
+      "path": "relay/muse-github-pending-review-send-result.json",
+      "bytes": 572,
+      "sha256": "2b5c6ccadce0590f6665790312ddfcb233977f6ae32883d0902ee2b53ff3c959"
+    },
+    {
+      "path": "relay/muse-in-cognitive-relay-20261130-cto-01.json",
+      "bytes": 1541,
+      "sha256": "194a2f31b741ae57cf5bda07302ff54625d88cfd5c76a5ef5c105c9b6b064d06"
+    },
+    {
+      "path": "relay/muse-in-cognitive-relay-20261130-dots-02.json",
+      "bytes": 13292,
+      "sha256": "7dfbaf9a76991feb0dd07cf40f2bc91f369b83b099924b9fddcdbd4230360c6b"
+    },
+    {
+      "path": "relay/muse-in-cognitive-relay-20261130-dots-04.json",
+      "bytes": 22425,
+      "sha256": "9795f5a5e6f220704557f053786147acbf2a6a04d97b2a3dab18bc11250a0d4c"
+    },
+    {
+      "path": "relay/muse-out-cognitive-relay-20261130-muse-01.json",
+      "bytes": 2180,
+      "sha256": "08d852aba9f5597aec502884c494a1e97a45824e581cfffa884788c7b6e49ab8"
+    },
+    {
+      "path": "relay/muse-out-cognitive-relay-20261130-muse-02.json",
+      "bytes": 16985,
+      "sha256": "adcbd9a8ab89ce45aa1faa3c9dbe4fe0e9372089d891fee9c15da24616351dba"
+    },
+    {
+      "path": "relay/muse-out-cognitive-relay-20261130-muse-03.json",
+      "bytes": 25929,
+      "sha256": "4bb74f528d8428dba0060d7631253ab671e877b2e82f58be233dfc1e60aa1e96"
+    },
+    {
+      "path": "relay/muse-receive-cognitive-relay-20261130-cto-01.json",
+      "bytes": 2815,
+      "sha256": "5c61365f1036c4755da38e7a991bbcfb4bc46383e35b4c6cb28332c397ae9e21"
+    },
+    {
+      "path": "relay/muse-receive-cognitive-relay-20261130-dots-02.json",
+      "bytes": 1240,
+      "sha256": "97d4447ef9895b3d2eb3c6122d2671877d409b9abc82ac11e2525f4b7bcfbeff"
+    },
+    {
+      "path": "relay/muse-receive-cognitive-relay-20261130-dots-04.json",
+      "bytes": 1662,
+      "sha256": "80dfb5bf318ef7f9e1fd733fca6fe9c149486709a30ff7d0c5a3a2757f43cfda"
+    },
+    {
+      "path": "relay/muse-send-cognitive-relay-20261130-muse-01.json",
+      "bytes": 650,
+      "sha256": "836d35cd97e4724cd42eab740f8a9efbcf49cc279c6c60fc1570d3e6b5daf77e"
+    },
+    {
+      "path": "relay/muse-send-cognitive-relay-20261130-muse-02.json",
+      "bytes": 745,
+      "sha256": "c388b807a5790a4e18980aef3703cdc834d1238974b89f77ee4c78ceb3710261"
+    },
+    {
+      "path": "relay/muse-send-cognitive-relay-20261130-muse-03.json",
+      "bytes": 805,
+      "sha256": "181c0635c120c3134d7560ad5ab716d8671039878df65acf3a2b0691596c8de3"
+    },
+    {
+      "path": "relay/muse-validation-cognitive-relay-20261130-muse-01.json",
+      "bytes": 247,
+      "sha256": "dc6913c7e0841d1a6e7ef1aedb1f1dba286878fda2d382ad1b536c351f9bcbda"
+    },
+    {
+      "path": "relay/muse-validation-cognitive-relay-20261130-muse-02.json",
+      "bytes": 516,
+      "sha256": "be38e6c31bc0e4d3b82b46bb1b642313ec27bbe89771eb87ee8112947c884030"
+    },
+    {
+      "path": "relay/muse-validation-cognitive-relay-20261130-muse-03.json",
+      "bytes": 633,
+      "sha256": "f35f1793c2b7e8a892fb60cb2b10ad3cf6e85665f3d826a782298a619e54cfab"
+    },
+    {
+      "path": "relay-trace-audit.json",
+      "bytes": 7828,
+      "sha256": "b0d72384f19c1d348cb597494866d066ea6ae1f3d3a4f905d28fc2a063e0c275"
+    },
+    {
+      "path": "retest/astra.md",
+      "bytes": 5339,
+      "sha256": "499cdaf0aae85d0e7f543b036377005c4a492ec694588434dcd3e8fb695e9199"
+    },
+    {
+      "path": "retest/codex.md",
+      "bytes": 8490,
+      "sha256": "11bfecd9060038bf69d6e3fe13b84a88c9bea7fd596b07ffe50a09f25f3b7841"
+    },
+    {
+      "path": "retest/cto.md",
+      "bytes": 8270,
+      "sha256": "75d7e393d179b3395e725a115e51ab92803b927816811a2707bd674c440c0a15"
+    },
+    {
+      "path": "retest/deepseek.md",
+      "bytes": 7751,
+      "sha256": "f89816affb425f95e97d415370c155ec7df70f6c850fd94312ec6140e48b9757"
+    },
+    {
+      "path": "retest/dots.md",
+      "bytes": 6692,
+      "sha256": "5d64e4ce73911b578459fecae00d583338bf2b271d508f442dae7c70fea01a86"
+    },
+    {
+      "path": "retest/muse.md",
+      "bytes": 6560,
+      "sha256": "58d20e683fd8d1f1595340566cb8c01ef71cc70ddf1209131ca4aca37f8173f8"
+    }
+  ]
+}

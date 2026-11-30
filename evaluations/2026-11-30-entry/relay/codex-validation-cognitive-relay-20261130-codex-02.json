@@ -1,0 +1,13 @@
+{
+  "observed_at": "2026-11-30T03:23:29.311978+00:00",
+  "actual_thread": "/root/entry_retest_codex",
+  "validator_source": "5b5db46660b6a3dbb835039c71550773b1ebf649:agent_company/protocol.py",
+  "incoming_message_id": "cognitive-relay-20261130-deepseek-01",
+  "incoming_validation": "PASS",
+  "outgoing_message_id": "cognitive-relay-20261130-codex-02",
+  "outgoing_validation": "PASS",
+  "saved_outgoing_revalidation": "PASS",
+  "same_nonce_correlation_and_head": true,
+  "outgoing_sha256": "cea20a63002b124f67e65c05eb43f2cca707753d03d999efc02b4a55e52aa25b",
+  "evidence_scope": "Message contract and in-session routing only; not production provider identity."
+}

@@ -1,0 +1,36 @@
+{
+  "role": "dots",
+  "actual_thread": "/root/relay_dots",
+  "mode": "session_in_thread_exercise",
+  "repository": "azl0724/agent-company",
+  "issue_number": 4,
+  "input_commit": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "read_entries": [
+    "AGENTS.md",
+    "README.md",
+    "START_HERE.md",
+    "docs/roles.md",
+    "docs/workflow.md",
+    "docs/prompts.md (dots)",
+    "docs/handoff-checklist.md",
+    "docs/connection-registry.md",
+    "docs/integrations.md",
+    "docs/cognitive-tests.md",
+    "agent_company/protocol.py"
+  ],
+  "scope": "No source changes; no real provider calls or production dispatch. Only read fixed snapshot and record session exercise evidence.",
+  "acceptance": [
+    "所有接收方收到相同 nonce、correlation_id 与固定提交",
+    "转发不改变原始内容责任；实际记录线程与角色标签分别标注",
+    "摘录可由固定源码验证，Codex 有实际复核，Astra 给独立意见",
+    "结果经仓库规定链回到 CTO；不把本演练当真实生产桥接或 PR 代码批准"
+  ],
+  "responsibility": "Route the task, preserve original authorship and evidence, track actual thread reference; Codex remains responsible for delivery.",
+  "received_from": "muse",
+  "next_role": "codex",
+  "next_actual_thread": "/root/entry_retest_codex",
+  "result_return_to": "muse via /root/relay_muse",
+  "capabilities": "Local fixed snapshot and collaboration threads verified for this session exercise; production clients and adapters not verified.",
+  "start_decision": "Inputs sufficient to dispatch the fixed read-only task to Codex; no active implementation PR created.",
+  "observed_at": "2026-11-30T03:17:12.464856+00:00"
+}

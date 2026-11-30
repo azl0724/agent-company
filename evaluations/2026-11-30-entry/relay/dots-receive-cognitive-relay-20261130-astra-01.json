@@ -1,0 +1,12 @@
+{
+  "message_id": "cognitive-relay-20261130-astra-01",
+  "actual_receiving_thread": "/root/relay_dots",
+  "actual_sending_thread": "/root/entry_retest_astra",
+  "observed_at": "2026-11-30T03:35:11.266171+00:00",
+  "mode": "session_in_thread_exercise",
+  "source_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/astra-out-cognitive-relay-20261130-astra-01.json",
+  "raw_saved_as": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-in-cognitive-relay-20261130-astra-01.json",
+  "raw_sha256": "13fce75053ab09a220af1d2a4130e6ff661328a969caaa4ff4d4cc859b9cd9e0",
+  "sender_announced_sha256": "13fce75053ab09a220af1d2a4130e6ff661328a969caaa4ff4d4cc859b9cd9e0",
+  "delivery_observation": "Received collaboration.followup_task directly from /root/entry_retest_astra with bounded review.result; actual return closes the session dispatch/response pair, not production service acceptance."
+}

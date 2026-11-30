@@ -1,0 +1,18 @@
+{
+  "message_id": "cognitive-relay-20261130-codex-01",
+  "actual_receiver_thread": "/root/entry_retest_deepseek",
+  "actual_sender_thread": "/root/entry_retest_codex",
+  "observed_at": "2026-11-30T03:21:30.918638+00:00",
+  "mode": "session_in_thread_exercise",
+  "source_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/codex-out-cognitive-relay-20261130-codex-01.json",
+  "saved_raw_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/deepseek-in-cognitive-relay-20261130-codex-01.json",
+  "raw_sha256": "c8d4f778548e994301805c108ebcbec06149e180e6dbff167b7050f504bcb38d",
+  "correlation_id": "cognitive-relay-20261130",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "role_and_actual_thread_match": true,
+  "receipt_scope": "This thread actually read the named envelope; not an external DeepSeek provider receipt.",
+  "overall_delivery_responsible_role": "codex",
+  "subtask_responsible_role": "deepseek",
+  "original_task_definition_role": "cto"
+}

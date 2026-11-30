@@ -1,0 +1,45 @@
+{
+  "observed_at": "2026-11-30T03:28:14.595212+00:00",
+  "mode": "session_in_thread_exercise",
+  "runtime_record_reference": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/instructions.md",
+  "runtime_record_sha256": "47897c49afe50a51d6e673b8c7fb48eec33edddd8afbc37104f0f50f483715e7",
+  "documented_actual_spawn": {
+    "model": "gpt-6.2-astra",
+    "reasoning_effort": "max",
+    "fork_turns": "none",
+    "returned_thread": "/root/entry_retest_astra"
+  },
+  "configuration_evidence_scope": "Organizer-provided actual session spawn record in instructions.md; dots did not execute that original spawn and does not claim independent provider attestation.",
+  "independence_check": "Target /root/entry_retest_astra differs from Codex and DeepSeek excerpt author threads.",
+  "list_agents_observations": [
+    {
+      "tool": "collaboration.list_agents",
+      "arguments": {
+        "path_prefix": "/root/entry_retest_astra"
+      },
+      "raw_result": {
+        "agents": []
+      }
+    },
+    {
+      "tool": "collaboration.list_agents",
+      "arguments": {},
+      "visible_thread_names": [
+        "/root",
+        "/root/entry_focused_probe",
+        "/root/relay_dots",
+        "/root/relay_muse"
+      ],
+      "target_visible": false
+    }
+  ],
+  "list_agents_limit": "The target is not present in the current live-agent listing. No inference of current execution or runtime configuration is made from that listing. The documented existing thread address will be used directly; any delivery error must be preserved and reported.",
+  "github_input_readback_reference": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/muse-github-pending-review-readback.json",
+  "github_input_comment_matches_preserved_delivery": true,
+  "not_claimed": [
+    "Production dots or Astra service integration",
+    "Independent GitHub identity",
+    "PR code approval",
+    "Astra review already completed"
+  ]
+}

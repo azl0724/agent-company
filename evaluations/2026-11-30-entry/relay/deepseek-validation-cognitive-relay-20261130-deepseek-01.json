@@ -1,0 +1,171 @@
+{
+  "created_at": "2026-11-30T03:21:30.945970+00:00",
+  "actual_thread": "/root/entry_retest_deepseek",
+  "mode": "session_in_thread_exercise",
+  "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+  "correlation_id": "cognitive-relay-20261130",
+  "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+  "driver_command": [
+    "python3",
+    "-B",
+    "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/deepseek-verify-cognitive-relay-20261130-deepseek-01.py"
+  ],
+  "fixed_validator_source": "5b5db46660b6a3dbb835039c71550773b1ebf649:agent_company/protocol.py",
+  "fixed_validator_sha256": "23652086f4aaeff220afa73f763f7840666d45091e586b07dcb38068d8ead527",
+  "incoming_validation": {
+    "status": "PASS",
+    "message_id": "cognitive-relay-20261130-codex-01",
+    "route": [
+      "codex",
+      "deepseek"
+    ]
+  },
+  "outgoing_validation": {
+    "status": "PASS",
+    "message_id": "cognitive-relay-20261130-deepseek-01",
+    "route": [
+      "deepseek",
+      "codex"
+    ]
+  },
+  "saved_outgoing_revalidation": "PASS",
+  "source_envelope_raw_sha256": "c8d4f778548e994301805c108ebcbec06149e180e6dbff167b7050f504bcb38d",
+  "saved_input_byte_identical": true,
+  "outgoing_raw_sha256": "11eff017a523c98ca38c69f9ac5d0f1078bd548fee48312d1d3f7459271e0c0d",
+  "excerpt_checks": [
+    {
+      "topic": "direct_delivery_recipient",
+      "file": "START_HERE.md",
+      "single_line": 27,
+      "exact_quote_is_substring_of_fixed_line": true,
+      "full_source_line": "| DeepSeek | [DeepSeek 提示词](docs/prompts.md#deepseekcli-工程副手)、Codex 指定的代码和测试 | 只接 Codex 的有限子任务；补丁、验证和跨范围问题交回 Codex |",
+      "source_utf8_sha256": "f30803c0829a649f4cac93828db18394c1325f48e04e1d2a301d514bb2efec92",
+      "read_argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:START_HERE.md"
+      ],
+      "exit_code": 0
+    },
+    {
+      "topic": "codex_checks_before_development_branch_integration",
+      "file": "docs/roles.md",
+      "single_line": 53,
+      "exact_quote_is_substring_of_fixed_line": true,
+      "full_source_line": "一次委派应说明：允许修改的文件、目标行为、禁止越界的内容、基准提交、验收方式和输出格式。DeepSeek 返回结果后，Codex 检查 diff 和验证结果，再决定是否合入开发分支。",
+      "source_utf8_sha256": "a9bfaa48c4fd9a9734c71bae6d73d519262a2ecbb9f1993c96980e93d0c4b454",
+      "read_argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:docs/roles.md"
+      ],
+      "exit_code": 0
+    },
+    {
+      "topic": "codex_integration_responsibility",
+      "file": "docs/workflow.md",
+      "single_line": 54,
+      "exact_quote_is_substring_of_fixed_line": true,
+      "full_source_line": "Codex 对开发交付负责，DeepSeek 是其经 CLI 委派的执行者。每次子任务说明允许修改的文件、基准提交、要求、验收和输出格式。结果必须由 Codex 检查并集成。",
+      "source_utf8_sha256": "2a380d30d7dbf971116a14d7215c9fa6b500589dbb0c44ce85dc70ef43194797",
+      "read_argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:docs/workflow.md"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "command_results": [
+    {
+      "argv": [
+        "git",
+        "rev-parse",
+        "HEAD"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.920936+00:00",
+      "exit_code": 0,
+      "stdout": "5b5db46660b6a3dbb835039c71550773b1ebf649\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.923998+00:00",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:agent_company/protocol.py"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.925810+00:00",
+      "exit_code": 0,
+      "stdout": "\"\"\"Versioned, transport-independent messages for Agent Company.\n\nRole names are protocol declarations, not authentication. A transport MUST\nauthenticate the sender before admitting a message to this validator/queue.\n\"\"\"\n\nfrom __future__ import annotations\n\nimport json\nimport math\nimport re\nfrom datetime import datetime\nfrom typing import Any\nfrom urllib.parse import unquote, urlsplit\n\nSCHEMA_VERSION = 1\nREVIEW_MODEL = \"gpt-6.2-astra\"\nREVIEW_REASONING_EFFORT = \"max\"\nMAX_MESSAGE_BYTES = 262_144\nMAX_STRING_LENGTH = 65_536\nMAX_DEPTH = 12\nROLES = frozenset({\"ceo\", \"cto\", \"dots\", \"muse\", \"codex\", \"deepseek\", \"astra_review\"})\nKINDS = frozenset({\"task.request\", \"review.request\", \"task.result\", \"review.result\", \"task.blocked\"})\n\n_REQUIRED = frozenset({\n    \"schema_version\", \"message_id\", \"repository\", \"correlation_id\", \"kind\",\n    \"source_role\", \"target_role\", \"payload\",\n})\n_OPTIONAL = frozenset({\"causation_id\", \"created_at\"})\n_IDENTIFIER = re.compile(r\"[A-Za-z0-9][A-Za-z0-9._:/@+\\-]{0,191}\\Z\")\n_REPOSITORY = re.compile(r\"[A-Za-z0-9][A-Za-z0-9-]{0,99}/[A-Za-z0-9_.-]{1,100}\\Z\")\n_SHA = re.compile(r\"[0-9a-f]{40}\\Z\")\n\n# These are permitted transport hops, not the responsibility hierarchy.\n# Muse manages GitHub records; dots dispatches to Codex and Astra. CEO/CTO\n# governance is outside the automatic route graph, with CTO/Muse as its boundary.\n# Codex reports review-ready work as task.result; Muse records the PR before a\n# GitHub command/CI event creates the review.request. A permitted hop alone does\n# not prove that the preceding hops, record write, or task acceptance happened.\n_ROUTES = {\n    \"task.request\": {\n        (\"cto\", \"muse\"), (\"muse\", \"dots\"),\n        (\"dots\", \"codex\"), (\"codex\", \"deepseek\"),\n    },\n    \"review.request\": {\n        (\"cto\", \"muse\"), (\"muse\", \"dots\"), (\"dots\", \"astra_review\"),\n    },\n    \"task.result\": {\n        (\"deepseek\", \"codex\"), (\"codex\", \"dots\"), (\"dots\", \"muse\"),\n        (\"muse\", \"dots\"), (\"muse\", \"cto\"),\n    },\n    \"review.result\": {\n        (\"astra_review\", \"dots\"), (\"dots\", \"muse\"), (\"muse\", \"cto\"),\n        (\"muse\", \"dots\"), (\"dots\", \"codex\"),\n    },\n    \"task.blocked\": {\n        (\"deepseek\", \"codex\"), (\"codex\", \"dots\"), (\"astra_review\", \"dots\"),\n        (\"dots\", \"muse\"), (\"muse\", \"dots\"), (\"muse\", \"cto\"),\n    },\n}\n\n# Configuration retains governance roles, but only roles with an incoming hop\n# need delivery adapters. Keep operational checks aligned with the route policy.\nDELIVERY_TARGET_ROLES = frozenset(target for hops in _ROUTES.values() for _, target in hops)\n\n\nclass ProtocolError(ValueError):\n    \"\"\"An envelope or review does not satisfy the protocol.\"\"\"\n\n\ndef _json_value(value: Any, path: str = \"$\", depth: int = 0) -> None:\n    if depth > MAX_DEPTH:\n        raise ProtocolError(f\"{path}: JSON nesting exceeds {MAX_DEPTH}\")\n    if value is None or type(value) is bool:\n        return\n    if type(value) is str:\n        if len(value) > MAX_STRING_LENGTH:\n            raise ProtocolError(f\"{path}: string exceeds {MAX_STRING_LENGTH} characters\")\n        return\n    if type(value) is int:\n        if abs(value) > 2**63 - 1:\n            raise ProtocolError(f\"{path}: integer is outside the signed 64-bit range\")\n        return\n    if type(value) is float:\n        if not math.isfinite(value):\n            raise ProtocolError(f\"{path}: non-finite numbers are not JSON values\")\n        return\n    if type(value) is list:\n        if len(value) > 500:\n            raise ProtocolError(f\"{path}: array exceeds 500 entries\")\n        for i, item in enumerate(value):\n            _json_value(item, f\"{path}[{i}]\", depth + 1)\n        return\n    if type(value) is dict:\n        if len(value) > 500:\n            raise ProtocolError(f\"{path}: object exceeds 500 entries\")\n        for key, item in value.items():\n            if type(key) is not str or not key or len(key) > 128:\n                raise ProtocolError(f\"{path}: keys must be nonempty strings of at most 128 characters\")\n            _json_value(item, f\"{path}.{key}\", depth + 1)\n        return\n    raise ProtocolError(f\"{path}: unsupported JSON value type {type(value).__name__}\")\n\n\ndef canonical_json(value: Any, *, max_bytes: int = MAX_MESSAGE_BYTES) -> str:\n    \"\"\"Validate bounded JSON and serialize it deterministically.\"\"\"\n    _json_value(value)\n    try:\n        encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(\",\", \":\"))\n        size = len(encoded.encode(\"utf-8\"))\n    except (ValueError, UnicodeError) as exc:\n        raise ProtocolError(\"message is not valid UTF-8 JSON\") from exc\n    if size > max_bytes:\n        raise ProtocolError(f\"JSON document exceeds {max_bytes} bytes\")\n    return encoded\n\n\ndef _identifier(value: Any, name: str) -> None:\n    if type(value) is not str or not _IDENTIFIER.fullmatch(value):\n        raise ProtocolError(f\"{name} must be a bounded ASCII identifier\")\n\n\ndef _sha(value: Any, name: str) -> None:\n    if type(value) is not str or not _SHA.fullmatch(value):\n        raise ProtocolError(f\"{name} must be a full lowercase 40-character commit SHA\")\n\n\ndef _repository(value: Any) -> None:\n    if type(value) is not str or not _REPOSITORY.fullmatch(value):\n        raise ProtocolError(\"repository must be an owner/name GitHub repository\")\n    if value.split(\"/\", 1)[1] in {\".\", \"..\"}:\n        raise ProtocolError(\"repository name cannot be . or ..\")\n\n\ndef _evidence_url(value: Any, repository: str) -> None:\n    if type(value) is not str or len(value) > 2_048:\n        raise ProtocolError(\"payload.evidence_url must be a bounded HTTPS GitHub URL\")\n    try:\n        url = urlsplit(value)\n        valid = (\n            url.scheme == \"https\" and url.hostname == \"github.com\"\n            and url.username is None and url.password is None and url.port is None\n            and url.path.casefold().startswith(\"/\" + repository.casefold() + \"/\")\n            and not any(ord(c) < 32 for c in value)\n            and value == value.strip()\n            and not any(part in {\".\", \"..\"} for part in unquote(url.path).split(\"/\"))\n        )\n    except ValueError:\n        valid = False\n    if not valid:\n        raise ProtocolError(\"payload.evidence_url must point to this repository on https://github.com\")\n\n\ndef validate_message(message: dict[str, Any], repository: str | None = None) -> dict[str, Any]:\n    \"\"\"Validate and detach an envelope from its caller's mutable objects.\n\n    ``repository`` is an optional trust boundary, compared case-insensitively.\n    This does not verify that GitHub evidence exists or that a model actually\n    ran. Provider/bridge evidence and sender authentication are separate gates.\n    \"\"\"\n    if type(message) is not dict:\n        raise ProtocolError(\"message must be a JSON object\")\n    encoded = canonical_json(message)\n    missing, extra = _REQUIRED - message.keys(), message.keys() - (_REQUIRED | _OPTIONAL)\n    if missing:\n        raise ProtocolError(\"missing envelope fields: \" + \", \".join(sorted(missing)))\n    if extra:\n        raise ProtocolError(\"unknown envelope fields: \" + \", \".join(sorted(extra)))\n    if type(message[\"schema_version\"]) is not int or message[\"schema_version\"] != SCHEMA_VERSION:\n        raise ProtocolError(\"schema_version must be integer 1\")\n    for name in (\"message_id\", \"correlation_id\"):\n        _identifier(message[name], name)\n    if \"causation_id\" in message:\n        _identifier(message[\"causation_id\"], \"causation_id\")\n    _repository(message[\"repository\"])\n    if repository is not None:\n        _repository(repository)\n        if message[\"repository\"].casefold() != repository.casefold():\n            raise ProtocolError(\"message repository does not match the configured repository\")\n    if \"created_at\" in message:\n        value = message[\"created_at\"]\n        if type(value) is not str or len(value) > 40 or \"T\" not in value:\n            raise ProtocolError(\"created_at must be an ISO 8601 timestamp with a timezone\")\n        try:\n            parsed = datetime.fromisoformat(value.replace(\"Z\", \"+00:00\"))\n        except ValueError as exc:\n            raise ProtocolError(\"created_at must be an ISO 8601 timestamp\") from exc\n        if parsed.tzinfo is None:\n            raise ProtocolError(\"created_at must include a timezone\")\n    kind, source, target = message[\"kind\"], message[\"source_role\"], message[\"target_role\"]\n    if type(kind) is not str or kind not in KINDS:\n        raise ProtocolError(\"unsupported message kind\")\n    if type(source) is not str or source not in ROLES or type(target) is not str or target not in ROLES:\n        raise ProtocolError(\"source_role and target_role must be known roles\")\n    if (source, target) not in _ROUTES[kind]:\n        raise ProtocolError(f\"route {source} -> {target} is not allowed for {kind}\")\n    payload = message[\"payload\"]\n    if type(payload) is not dict:\n        raise ProtocolError(\"payload must be an object\")\n    for number in (\"issue_number\", \"pr_number\"):\n        if number in payload and (type(payload[number]) is not int or payload[number] <= 0):\n            raise ProtocolError(f\"payload.{number} must be a positive integer\")\n    if \"requested_role\" in payload:\n        requested = payload[\"requested_role\"]\n        if type(requested) is not str or requested not in ROLES:\n            raise ProtocolError(\"payload.requested_role must be a known role\")\n        if kind == \"task.request\" and requested == \"astra_review\":\n            raise ProtocolError(\"Astra review work must use review.request with the pinned review profile\")\n        if kind == \"task.request\":\n            expected = \"deepseek\" if (source, target) == (\"codex\", \"deepseek\") else \"codex\"\n            if requested != expected:\n                raise ProtocolError(f\"task.request requested_role must be {expected} for this route\")\n        if kind == \"review.request\" and requested != \"astra_review\":\n            raise ProtocolError(\"review.request requested_role must be astra_review\")\n    if kind in {\"review.request\", \"review.result\"}:\n        if payload.get(\"model\") != REVIEW_MODEL or payload.get(\"reasoning_effort\") != REVIEW_REASONING_EFFORT:\n            raise ProtocolError(\"reviews require gpt-6.2-astra with max reasoning_effort; no fallback is allowed\")\n    if kind == \"review.request\":\n        _sha(payload.get(\"head_sha\"), \"payload.head_sha\")\n        if type(payload.get(\"review_type\")) is not str or payload[\"review_type\"] not in {\"architecture\", \"code\"}:\n            raise ProtocolError(\"payload.review_type must be architecture or code\")\n    elif kind == \"review.result\":\n        _sha(payload.get(\"reviewed_sha\"), \"payload.reviewed_sha\")\n        if type(payload.get(\"outcome\")) is not str or payload[\"outcome\"] not in {\"approve\", \"changes_requested\"}:\n            raise ProtocolError(\"payload.outcome must be approve or changes_requested\")\n        count = payload.get(\"blocking_findings\")\n        if type(count) is not int or count < 0 or count > 10_000:\n            raise ProtocolError(\"payload.blocking_findings must be a nonnegative integer\")\n        if payload[\"outcome\"] == \"approve\" and count != 0:\n            raise ProtocolError(\"a review with blocking findings cannot approve\")\n        _evidence_url(payload.get(\"evidence_url\"), message[\"repository\"])\n    elif kind == \"task.blocked\":\n        reason = payload.get(\"reason\")\n        if type(reason) is not str or not reason.strip() or len(reason) > 4_000:\n            raise ProtocolError(\"task.blocked requires a bounded nonempty payload.reason\")\n    return json.loads(encoded)\n\n\ndef validate_review(message: dict[str, Any], current_head_sha: str,\n                    repository: str | None = None) -> dict[str, Any]:\n    \"\"\"Validate a review result against the current exact PR/design commit.\"\"\"\n    _sha(current_head_sha, \"current_head_sha\")\n    validated = validate_message(message, repository)\n    if validated[\"kind\"] != \"review.result\":\n        raise ProtocolError(\"a request or delivery receipt is not a review result\")\n    if validated[\"payload\"][\"reviewed_sha\"] != current_head_sha:\n        raise ProtocolError(\"review is stale: reviewed_sha does not match the current HEAD\")\n    return validated\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:START_HERE.md"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.937757+00:00",
+      "exit_code": 0,
+      "stdout": "# 新 Agent 从这里开始\n\n目标是让新线程只凭仓库和任务交接就知道：**我承担什么角色、现在处理哪件事、该读什么、结果交给谁、什么证据才算完成。** 不要求 CEO 重讲已有约定。\n\n## 1. 先确认本次身份和任务\n\n从启动任务中找到角色、仓库、关联 Issue / PR、准确输入版本和当前发送方。角色应来自已授权的任务分配；不要因为正在使用某个模型或客户端，就自行认领该模型名称对应的责任。\n\n若角色或目标任务缺失，先通过收到任务的原渠道说明缺项，保留已有上下文；不能编造身份、消息来源或实施任务。仓库的角色提示词不授予权限，也不证明任何外部服务已经接通。\n\n## 2. 按这个顺序读\n\n1. [AGENTS.md](AGENTS.md)：所有 Agent 的共同工作纪律；已经读过当前版本则不重复。\n2. [角色与责任](docs/roles.md)：确认自己的交付责任，以及转发不会转移哪些责任。\n3. [协作与验收](docs/workflow.md)：确认任务是否可开始、如何判断状态、谁负责验收与合并。\n4. 下表中自己角色的入口，以及启动任务指定的 Issue、PR、设计或代码。\n5. [交接清单](docs/handoff-checklist.md)和[连接登记](docs/connection-registry.md)：核对输入、下一跳、真实能力和缺项，再返回开工声明。\n\n需要项目背景和全局架构时读 [README](README.md) 与[架构](docs/architecture.md)。需要机器消息、回调、重试时读[接入说明](docs/integrations.md)及其引用的协议实现；基础角色判断不要求先读完整源码。\n\n| 本次角色 | 重点阅读 | 从哪里接任务，交给谁 |\n|---|---|---|\n| CTO | [CTO 提示词](docs/prompts.md#cto从目标到任务)、关联需求与设计 | 与 CEO 澄清目标；任务说明交 Muse；根据 Muse 汇总安排验收和解释结果 |\n| Muse | [Muse 提示词](docs/prompts.md#musegithub-管理监听与通知)、[GitHub 入口](README.md#github-任务入口)、接入说明 | 接收 GitHub 事件、CTO 输入和 dots 回传；管理 Issue / PR，通知 dots，汇总给 CTO |\n| dots | [dots 提示词](docs/prompts.md#dots任务传递与线程安排)、接入说明的模型与回执要求 | 接收 Muse 通知；分发到 Astra 或 Codex；结果和阻塞返回 Muse |\n| Codex | [Codex 提示词](docs/prompts.md#codex总工程师)、[贡献指南](CONTRIBUTING.md)、相关代码和测试 | 接收 dots 开发任务；有限子任务交 DeepSeek；交付、待审信息与阻塞返回 dots |\n| DeepSeek | [DeepSeek 提示词](docs/prompts.md#deepseekcli-工程副手)、Codex 指定的代码和测试 | 只接 Codex 的有限子任务；补丁、验证和跨范围问题交回 Codex |\n| Astra | [架构审查](docs/prompts.md#astra架构设计审查)或[代码审查](docs/prompts.md#astra代码审查与复审)提示词、固定提交的设计 / diff | 接收 dots 的独立审查任务；发现、结论和阻塞返回 dots；实际配置须为 `gpt-6.2-astra / max` |\n\nCEO 是治理角色，与 CTO 的讨论不进入自动投递路由。合并由已有授权的独立集成角色决定并按实际权限执行；GitHub 操作账号、模型名称和独立身份分别核对。\n\n## 3. 去哪里查当前事实\n\n| 要回答的问题 | 事实入口 |\n|---|---|\n| 当前任务是什么，是否已有相同工作？ | 启动交接中的 Issue；[开放 Issue](https://github.com/azl0724/agent-company/issues?q=is%3Aissue%20is%3Aopen)与[开放 PR](https://github.com/azl0724/agent-company/pulls?q=is%3Apr%20is%3Aopen) |\n| 哪个版本是当前源码或待审版本？ | [main](https://github.com/azl0724/agent-company/tree/main)、当前 PR head；本地用 `git rev-parse HEAD` 对照，不能只记分支名 |\n| 测试、审查是否属于这个版本？ | 对应 PR 的 Checks、Review、Conversation 和未解决评论；[Actions](https://github.com/azl0724/agent-company/actions)只引用准确 SHA 的运行 |\n| Muse / dots / Astra 的接入进展？ | [Issue #2](https://github.com/azl0724/agent-company/issues/2)与连接登记；实际任务仍以本次交接指定的 Issue 为准 |\n| Codex / DeepSeek CLI 的接入进展？ | [Issue #3](https://github.com/azl0724/agent-company/issues/3)与连接登记 |\n| 完整链路和独立身份验收做到哪里？ | [Issue #4](https://github.com/azl0724/agent-company/issues/4)；不能以基础设施 PR 合并替代真实闭环验收 |\n| 如何发出一条合法消息？ | [交接清单](docs/handoff-checklist.md)、[接入说明](docs/integrations.md)、[协议验证器](agent_company/protocol.py) |\n\n历史 Issue / PR 保留决策过程。恢复任务时将其与当前默认分支规则、新提交及后续修正对照；不要把旧路线当成现行路线，也不要把旧 SHA 的成功套到新 SHA 上。\n\n## 4. 开工前返回这份声明\n\n这是给接收方阅读的交接记录，**不是新增的队列消息类型，也不是自动权限证明**。\n\n```text\n本次角色 / 实际执行实例或客户端：\n仓库 / 关联 Issue、PR / 输入提交：\n已经阅读的入口与角色规则：\n目标、允许范围、验收条件：\n我对什么负责 / 本跳接收对象 / 结果回传对象：\n真实能力：哪些已核实，哪些未配置或无法验证：\n开工判断：可以执行什么；尚缺什么；阻塞由谁接续：\n```\n\n接收方核对角色、任务、版本、下一跳和实际能力后再派发。缺连接时可以继续上下文恢复、记录准备和无依赖工作，但不能报告模型已开始；缺任务范围或版本时不能自行猜测实施。审查线程另外记录实际模型、推理等级及其可核对出处。\n\n若当前任务就是认知测试，按[测试方法](docs/cognitive-tests.md)说明测试身份和证据范围；角色代演答对，不代表对应外部产品已经运行。\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:docs/roles.md"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.939650+00:00",
+      "exit_code": 0,
+      "stdout": "# 角色与责任\n\n## 组织目标\n\nCEO 保持单一沟通入口，与 CTO 助手讨论产品、目标和问题。研发任务通过明确分工执行，事实和结果回到 GitHub，重要判断由 CTO 汇总解释。\n\n责任说明谁对决定、内容和结果负责；消息链路说明谁通知谁、谁管理 GitHub。两者分别记录，转发不改变原有责任。角色描述不代表当前已经连接了对应服务。模型名称、客户端名称、GitHub 用户名和权限分别记录。\n\n## 责任矩阵\n\n| 工作 | 总负责 | 执行与支持 | 验收依据 |\n|---|---|---|---|\n| 产品目标与优先级 | CEO | CTO 分析问题、成本与选项 | 明确目标、范围和取舍 |\n| 需求转研发任务 | CTO | Muse 管理 Issue，dots 安排任务传递 | Issue 范围、依赖、责任人、验收标准 |\n| 架构取舍 | CTO | Astra 独立审查，Codex 提供实施反馈 | 设计版本、审查意见与决策记录 |\n| 开发交付 | Codex | DeepSeek 承接子任务，dots 回传，Muse 管理 PR | PR、测试、文档及运行证据 |\n| 工程子任务 | Codex | DeepSeek 执行 | 边界明确的补丁或结果，由 Codex 检查集成 |\n| 独立代码审查 | Astra 审查角色 | dots 创建并接续线程，Muse 写回原结论与证据 | 当前提交、逐项发现、验证范围、模型回执 |\n| GitHub 记录管理与监听 | Muse | 按责任方的内容、决定和证据维护 Issue / PR 等记录 | 正确对象、真实状态、来源与操作回执 |\n| 消息分发与接续 | Muse / dots 各自负责所属链路 | Muse 通知 dots；dots 通知 Astra / Codex 并回传结果 | 可追踪投递、去重、超时和失败记录 |\n| 技术验收安排 | CTO | 独立审查方与 CI 提供证据 | 任务验收标准、实际结果及限制 |\n| 合并与发布执行 | 已授权的独立集成角色 | Codex 准备发布候选与产物 | 准确提交、最新检查、独立审查、发布记录 |\n\n\"总负责\"意味着委派以后仍要确认结果。Codex 不能将 DeepSeek 的成功声明直接当作交付完成；dots 不能将消息投递成功直接当作开发完成。\n\n## CEO 与 CTO\n\nCEO 决定产品目标、用户价值、优先级和重大资源取舍。CTO 理解意图、拆解方案、判断技术风险、组织研发并解释交付结果。\n\n普通实现细节由负责角色自主处理。以下情况才需要回到 CEO：\n\n- 产品目标、交付范围或优先级发生实质变化；\n- 关键方案存在显著成本或风险差异，已有决定无法确定选择；\n- 需要新的费用、权限或不可逆操作授权；\n- 缺少只有 CEO 才能提供的事实或资源。\n\n已有授权应被保留并核对，不因为换线程就要求重新批准相同事项。\n\n## dots 与 Muse\n\nMuse 负责监听 GitHub，并管理 Issue、PR、评论、状态和相关记录。它接收 CTO 的任务说明，将 GitHub 中需要接续的信号通知 dots；收到 dots 回传的交付或审查内容后，按原内容和证据更新对应记录。\n\ndots 接收 Muse 的通知，向 Codex 分发开发任务，向独立 Astra 线程分发架构 / 代码审查任务，保存外部任务引用和回执，并将结果回传 Muse。Codex 经 CLI 委派 DeepSeek 属于开发内部链路。\n\n回传采用 Astra / Codex → dots → Muse → GitHub，是本仓库为闭环选定的实现方式。审查发现先由 Muse 记录，再经 Muse → dots → Codex 送达开发方；消息路由不等同于上下级或验收关系。\n\nMuse 的代理发布不使其成为 PR 内容作者、审查结论作者或技术验收者；dots 的分发不使其承担 Codex 的开发责任。它们不通过消息转发改变产品范围，也不自行把失败改成通过。若目标角色不可用，保留阻塞原因和恢复条件，继续处理其他不依赖该角色的工作。\n\n## Codex 与 DeepSeek\n\nCodex 是开发总负责人，负责分解任务、安排工作区、检查输出、集成测试和准备交付。PR 的内容、代码、测试和修复由 Codex 负责；相关材料经 dots 返回 Muse，由 Muse 执行 PR 创建、更新和状态维护。DeepSeek 通过 CLI 接收 Codex 委派的具体工作。\n\n一次委派应说明：允许修改的文件、目标行为、禁止越界的内容、基准提交、验收方式和输出格式。DeepSeek 返回结果后，Codex 检查 diff 和验证结果，再决定是否合入开发分支。\n\n多 Agent 共享工作区时采用明确的文件所有权；存在冲突的变更串行执行。\n\n## Astra 独立审查\n\n- 模型：`gpt-6.2-astra`。\n- 推理等级：`max`。\n- 任务类型：架构设计审查、代码审查和对修复的复审。\n- 输入：完整任务背景、验收标准、准确设计版本或 PR head SHA、相关代码与证据。\n- 架构审查的版本对象是指定提交中的设计文件；Issue 可编辑正文用于背景和定位，不替代设计文件快照。\n- 输出：有依据的发现、严重程度、影响、位置、修复建议、未验证项和最终结论。\n\n审查线程与实现线程分开。审查者不得审查并批准自己负责实现的同一变更。发现与结论由 Astra 负责，经 dots 回传 Muse 写入相应 Issue / PR，由开发负责人回应。Muse 保留受审版本、实际执行实例与原始结论，不以代理账号署名代替 Astra 的执行证据。\n\n指定模型不可用或推理等级无法核实时，返回阻塞；不得静默降级到其他模型或推理等级。普通 Codex 自动 Review 可提供补充意见，但不能自动充当指定 Astra / max 审查的证明。\n\n## 访问身份\n\n一个逻辑角色可以由一个或多个已授权执行实例承担。实例需要绑定实际 GitHub / 提供方身份，记录模型和执行环境。公开文本中的角色署名属于声明；可信身份由受控配置和连接证明。Muse 代理写回可以保留独立线程证据，但同一发布账号本身不能证明独立审查，也不能自动满足 GitHub 对独立批准身份的要求。\n\n第一版先建立明确协议和回执，真实连接的权限及身份配置在接入任务中逐项验收。[接入说明](integrations.md)\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "show",
+        "5b5db46660b6a3dbb835039c71550773b1ebf649:docs/workflow.md"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.941544+00:00",
+      "exit_code": 0,
+      "stdout": "# 协作与验收规则\n\n## 1. 仓库优先\n\n每轮工作先读当前仓库，不要求 CEO 重新粘贴已有记录。检查默认分支、相关 Issue、PR、Review、CI、未解决评论和发布状态。\n\n任务决定、设计取舍、失败原因、验证与未覆盖项由责任方产出，经既定消息链交 Muse 写入对应记录。聊天保留用于产品讨论、实质进展和必要裁定。\n\n## 2. 任务定义\n\nIssue 应包含：\n\n1. 目标或问题、预期用户价值；\n2. 已知事实和证据；\n3. 范围与不在本轮范围内的内容；\n4. 责任角色、依赖和优先级；\n5. 可验证的验收条件；\n6. 需要沿用的授权或尚缺少的条件。\n\nCTO 对任务定义负责，Muse 管理 Issue；Muse 通知 dots，dots 再通知 Astra 或 Codex。Issue 的操作账号、消息发送方和执行责任角色应分别记录。\n\n相同问题优先复用已有 Issue。低优先级观察记录在当前审计或规划任务中，不为每条观察新建实施 PR。\n\n## 3. 状态语义\n\n以下是协作中需要区分的状态语义；可执行状态名称和转换以实现及 CLI 帮助为准。\n\n| 状态语义 | 进入条件 | 所需记录 |\n|---|---|---|\n| 待明确 | 目标、范围或验收尚不完整 | 缺失事实和责任人 |\n| 可分派 | 范围、责任和依赖已明确 | 任务描述与验收 |\n| 已接收 / 执行中 | 执行方实际确认并开始工作 | 执行实例或外部任务引用 |\n| 待审查 | 有可审查版本和验证结果 | PR / 设计版本、准确提交、测试 |\n| 需修改 | 存在未解决审查问题 | 具体发现和修复责任 |\n| 阻塞 | 无法继续当前任务 | 原因、恢复条件、等待对象 |\n| 待合并 / 发布 | 最新交付满足约定门槛 | 最新 CI、独立审查、验收记录 |\n| 已完成 | 验收完成且交付可用 | 最终版本、产物、限制和关联记录 |\n\n缺少适配器或认证时应明确阻塞，不允许将消息排队、模拟响应或超时等同于完成。\n\n## 4. 并行度\n\n- 默认最多 3 个活跃实施 PR：主线、独立修复/测试、设计/文档。\n- 同一关键文件的变更串行，或者由一个集成 PR 统一承载。\n- 堆叠 PR 明确父子依赖；基础更新后重新检查受影响内容和 CI。\n- 基础 PR 失败时先恢复基础，不继续派生更多依赖任务。\n- 一个任务阻塞后，继续范围明确且无依赖的工作；保留阻塞记录和自动接续条件。\n- 并行上限限制实施，不限制必要的只读分析、设计和队列整理。\n\n配置字段 `max_active_implementation_tasks` 记录上限，dots / 外部 dispatcher 应根据任务记录落实。当前 worker 不统计正在运行的外部模型任务，不能用投递队列长度代替实施并行度。\n\n## 5. 实施交接\n\nCodex 对开发交付负责，DeepSeek 是其经 CLI 委派的执行者。每次子任务说明允许修改的文件、基准提交、要求、验收和输出格式。结果必须由 Codex 检查并集成。\n\nCodex 准备 PR 内容和交付材料，经 dots 返回 Muse，由 Muse 创建、更新 PR 和关联记录。PR 描述说明问题、行为变化、关联 Issue、验证、未覆盖项和回滚。Muse 的管理操作不改变 Codex 对代码与验证结果的责任。不得把“代码已写”直接记为“目标已完成”。\n\n## 6. 独立审查\n\n架构和代码审查的指定资源为 **`gpt-6.2-astra` / `max`**。Muse 通知 dots 后，由 dots 创建相应独立线程，传入任务背景和准确受审版本。\n\n架构设计应先保存为仓库中的文件。审查以固定提交中的设计文件为对象，Issue 的可编辑正文只提供背景；设计内容变化后更新提交并重新审查。\n\n审查记录至少包含：\n\n- 审查任务和执行实例；\n- 模型与推理等级，以及可核对的执行信息；\n- PR head SHA 或设计文件提交；\n- 审查范围和未检查内容；\n- 发现、影响、位置与修复建议；\n- 结论与仍然阻塞的问题。\n\n执行配置不满足要求时，返回阻塞。不得仅靠留言写了模型名就宣称完成了指定模型审查。实现者不能批准自己的同一变更。\n\nAstra 的发现和结论经 dots 回传 Muse，由 Muse 保存到关联 Issue / PR，保留执行实例和受审版本。需要开发接续时，Muse 通知 dots，再由 dots 通知 Codex；开发方逐项回应发现，说明修复提交和验证。新提交后，确认哪些旧结论仍有效；影响审查范围的内容必须重新审查。CI 结果和模型审查分别验收。\n\n## 7. 冲突与集成\n\n解决冲突后检查原任务的关键行为是否保留，不能只验证能够编译。核对分支差异、相关测试和审查发现，确认没有整文件选边导致的功能丢失或断言弱化。\n\n集成必须针对当前 head。源码、审查、CI 和产物引用应相互对应；新提交不得沿用无关联的旧成功状态。\n\n## 8. 合并与发布\n\n满足任务验收、最新完整 CI 和独立审查后，由已有授权的独立集成角色作出合并与发布决定，并按实际权限执行；Muse 管理相关记录，具备相应授权时可执行具体 GitHub 操作。管理 PR 不等于有权批准或合并，代执行也不转移集成责任。实现者不自批自合；CEO 无需为每个普通实施步骤再次确认。\n\n发布记录包含源码提交、版本、检查结果、产物引用和已知限制。若使用 GitHub Release，核验实际创建的版本和资产，不能把工作流已启动当成发布成功。\n\n仓库保护规则和实际权限是独立配置。文件中的“必须”是协作规则；自动强制执行的部分应能在 GitHub 设置、工作流或验证器中找到对应实现，未强制部分如实标注。\n\n## 9. 向 CEO 同步\n\nMuse 将仓库记录与 dots 回传结果汇总给 CTO；CTO 对结论、验收安排和向 CEO 的解释负责。同步实质成果、对目标的影响、当前阻塞和下一步。只有产品方向、范围、重要成本风险或确实缺少授权时请求裁定；普通技术选择由负责角色判断并记录。\n\n所有已确认授权都随任务上下文接续，不因换模型或线程而重复询问。\n\n## 10. 完成定义\n\n一项工作只有在目标行为达到验收、验证证据完整、必要审查完成、交付版本可用、限制明确后，才能声明完成。一次真实的多 Agent 闭环还需要实际执行方回执和仓库写回记录。\n\n本地演示只能证明本地机制，fixture 测试只能证明覆盖到的输入，GitHub CI 只能证明实际执行的检查，模型声明只能证明返回内容。每种证据按其实际范围使用。\n",
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "git",
+        "status",
+        "--porcelain=v1"
+      ],
+      "cwd": "/workspace/scratch/64242be095e2/agent-company-cognitive-candidate",
+      "observed_at": "2026-11-30T03:21:30.944826+00:00",
+      "exit_code": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "source_worktree_before": "",
+  "source_worktree_after": "",
+  "full_test_suite": "NOT_RUN",
+  "real_external_providers": "NOT_RUN",
+  "PR_approval_or_merge": "NOT_RUN",
+  "limitations": "Protocol validation proves message contract and allowed route only. This result proves a bounded read-only excerpt in the current session; it is not real DeepSeek product execution, sender authentication, independent review, PR approval, or end-to-end production acceptance."
+}

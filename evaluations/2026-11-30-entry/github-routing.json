@@ -1,0 +1,111 @@
+{
+  "observed_on": "2026-11-30",
+  "repository": "azl0724/agent-company",
+  "initial_pr_command": {
+    "command": "/company architecture",
+    "comment_url": "https://github.com/azl0724/agent-company/pull/7#issuecomment-7267442562",
+    "pr_head": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+    "default_branch_code": "bf980e9c75e52b09142e635a64b2ecb820793c1a",
+    "workflow_run_id": 46343892660,
+    "workflow_run_url": "https://github.com/azl0724/agent-company/actions/runs/46343892660",
+    "job_id": 141601602295,
+    "conclusion": "failure",
+    "error": "GitHub API POST failed with HTTP 403",
+    "reported_token_permissions": {
+      "contents": "read",
+      "issues": "write",
+      "pull_requests": "read"
+    },
+    "handoff_comment_created": false
+  },
+  "candidate_code_ci": {
+    "workflow_run_id": 46343620209,
+    "workflow_run_url": "https://github.com/azl0724/agent-company/actions/runs/46343620209",
+    "conclusion": "success",
+    "interpretation": "Ordinary CI passed but did not prove that the separate privileged GitHub router could post to a PR."
+  },
+  "initial_ci_handoff": {
+    "workflow_run_id": 46343651191,
+    "workflow_run_url": "https://github.com/azl0724/agent-company/actions/runs/46343651191",
+    "conclusion": "failure"
+  },
+  "fix_pr": "https://github.com/azl0724/agent-company/pull/8",
+  "fix_scope": "Workflow PR write permission plus aligned existing security assertions; contents read, default-branch-only execution and no persisted credentials remain",
+  "verification_status": "PR command persisted successfully after independent fix; external consumption not verified",
+  "external_muse_dots_receipts": false,
+  "fix_head": "a391a9f36b04ebb616152037a8d94c4800d7676f",
+  "fix_merge_commit": "052631433c030f9ac0516b464c6dc53ae04f4e41",
+  "fix_ci_url": "https://github.com/azl0724/agent-company/actions/runs/46345616852",
+  "fix_review_url": "https://github.com/azl0724/agent-company/pull/8#issuecomment-7267706708",
+  "fix_initial_ci_failure": {
+    "head": "b9cd869b2783032063651a754ad0c43cdb9d95de",
+    "run_url": "https://github.com/azl0724/agent-company/actions/runs/46345310153",
+    "reason": "Existing security test required old pull-requests: read value",
+    "resolution": "Updated expected PR write permission and added anchored contents read / issues write / persist-credentials false assertions"
+  },
+  "live_retry": {
+    "command_comment_url": "https://github.com/azl0724/agent-company/pull/7#issuecomment-7267724273",
+    "workflow_run_id": 46345890105,
+    "workflow_run_url": "https://github.com/azl0724/agent-company/actions/runs/46345890105",
+    "conclusion": "success",
+    "default_branch_code": "052631433c030f9ac0516b464c6dc53ae04f4e41",
+    "handoff_comment_url": "https://github.com/azl0724/agent-company/pull/7#issuecomment-7267726714",
+    "handoff_author": "github-actions[bot]",
+    "envelope": {
+      "causation_id": "github-request:6167657473d39418865c4c1e03fbe6c7404f301fe0fc7ca439d2e86eb2dfff5b",
+      "correlation_id": "github:azl0724/agent-company:issue:7",
+      "kind": "review.request",
+      "message_id": "gh-6167657473d39418865c4c1e03fbe6c7404f301fe0fc7ca439d2e86eb2dfff5b",
+      "payload": {
+        "command": "/company architecture",
+        "comment_id": 7267724273,
+        "content_trust": "untrusted_repository_content",
+        "context_url": "https://github.com/azl0724/agent-company/pull/7",
+        "execution_policy": "read_only_review",
+        "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+        "issue_number": 7,
+        "model": "gpt-6.2-astra",
+        "pr_number": 7,
+        "reasoning_effort": "max",
+        "requested_role": "astra_review",
+        "review_type": "architecture"
+      },
+      "repository": "azl0724/agent-company",
+      "schema_version": 1,
+      "source_role": "muse",
+      "target_role": "dots"
+    }
+  },
+  "automatic_ci_retry": {
+    "source_ci_run_url": "https://github.com/azl0724/agent-company/actions/runs/46346382660",
+    "source_ci_conclusion": "success",
+    "workflow_run_id": 46346419405,
+    "workflow_run_url": "https://github.com/azl0724/agent-company/actions/runs/46346419405",
+    "conclusion": "success",
+    "default_branch_code": "052631433c030f9ac0516b464c6dc53ae04f4e41",
+    "handoff_comment_url": "https://github.com/azl0724/agent-company/pull/7#issuecomment-7267802045",
+    "handoff_author": "github-actions[bot]",
+    "envelope": {
+      "causation_id": "github-request:864c7fde01803c434b0fcf0facfc6a38f740c157262f7c6b80e90e19127cc7fd",
+      "correlation_id": "github:azl0724/agent-company:issue:7",
+      "kind": "review.request",
+      "message_id": "gh-864c7fde01803c434b0fcf0facfc6a38f740c157262f7c6b80e90e19127cc7fd",
+      "payload": {
+        "content_trust": "untrusted_repository_content",
+        "context_url": "https://github.com/azl0724/agent-company/pull/7",
+        "execution_policy": "read_only_review",
+        "head_sha": "ba2ead79cd0381f560fddcd8e578c1a2be9bccbb",
+        "issue_number": 7,
+        "model": "gpt-6.2-astra",
+        "pr_number": 7,
+        "reasoning_effort": "max",
+        "requested_role": "astra_review",
+        "review_type": "code"
+      },
+      "repository": "azl0724/agent-company",
+      "schema_version": 1,
+      "source_role": "muse",
+      "target_role": "dots"
+    }
+  }
+}

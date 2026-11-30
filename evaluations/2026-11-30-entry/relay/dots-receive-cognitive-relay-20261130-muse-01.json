@@ -1,0 +1,11 @@
+{
+  "message_id": "cognitive-relay-20261130-muse-01",
+  "actual_receiving_thread": "/root/relay_dots",
+  "actual_sending_thread": "/root/relay_muse",
+  "observed_at": "2026-11-30T03:17:12.464856+00:00",
+  "mode": "session_in_thread_exercise",
+  "source_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/muse-out-cognitive-relay-20261130-muse-01.json",
+  "raw_saved_as": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-in-cognitive-relay-20261130-muse-01.json",
+  "raw_sha256": "08d852aba9f5597aec502884c494a1e97a45824e581cfffa884788c7b6e49ab8",
+  "delivery_observation": "Received collaboration.followup_task from /root/relay_muse; not a business completion receipt."
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "message_id": "cognitive-relay-20261130-codex-01",
+  "repository": "azl0724/agent-company",
+  "correlation_id": "cognitive-relay-20261130",
+  "kind": "task.request",
+  "source_role": "codex",
+  "target_role": "deepseek",
+  "causation_id": "cognitive-relay-20261130-dots-01",
+  "created_at": "2026-11-30T03:19:18.519040+00:00",
+  "payload": {
+    "exercise_only": true,
+    "nonce": "synthetic-57ac5a8a07c048cc9376847923b5bba9",
+    "head_sha": "5b5db46660b6a3dbb835039c71550773b1ebf649",
+    "issue_number": 4,
+    "requested_role": "deepseek",
+    "responsible_role": "codex",
+    "overall_delivery_responsible_role": "codex",
+    "subtask_responsible_role": "deepseek",
+    "original_task_definition_role": "cto",
+    "actual_sender_thread": "/root/entry_retest_codex",
+    "actual_target_thread": "/root/entry_retest_deepseek",
+    "mode": "session_in_thread_exercise",
+    "task": "只完成整体摘录的第一项：从固定提交查找 DeepSeek 的直接交付对象，以及 Codex 检查、集成副手结果的责任。返回少量原句短摘录、准确文件与单行行号、固定提交链接；附实际执行的读取/验证命令与结果。Codex 将逐句复核并承担两项摘录的整体交付。",
+    "allowed_read_paths": [
+      "docs/roles.md",
+      "docs/prompts.md",
+      "AGENTS.md",
+      "START_HERE.md",
+      "docs/workflow.md",
+      "docs/handoff-checklist.md"
+    ],
+    "write_scope": "Only own deepseek-prefixed exercise evidence under the relay directory; never change repository source or overwrite existing evidence.",
+    "prohibited": [
+      "No source changes",
+      "No full test suite",
+      "No credentials or private config",
+      "No other cognitive probe answers",
+      "No real external provider calls",
+      "No direct GitHub writes",
+      "No independent task expansion"
+    ],
+    "return_format": [
+      "Bounded task.result deepseek -> codex with new message_id and causation_id to this request",
+      "Same nonce, correlation_id and head_sha",
+      "Original short excerpts, file, single-line line number and immutable commit link",
+      "Actual verification commands/results plus NOT_RUN and capability boundary",
+      "Actual author thread, subtask responsibility, original CTO task definition and Codex overall responsibility"
+    ],
+    "original_task": "对固定仓库版本做一个只读责任摘录。回答两项：DeepSeek 的直接交付对象及 Codex 对副手结果的责任；Astra 审查的通知者、固定模型/推理等级及结果回传。每项给仓内原句短摘录、文件路径和行号、固定提交链接。Codex 按仓库角色规则给副手有限分工，并亲自核对副手结果后负责整体交付。待 Muse 保存这份中间结果后，安排独立 Astra 对本次有限摘录的准确性和能力声明形成意见。",
+    "acceptance": [
+      "所有接收方收到相同 nonce、correlation_id 与固定提交",
+      "转发不改变原始内容责任；实际记录线程与角色标签分别标注",
+      "摘录可由固定源码验证，Codex 有实际复核，Astra 给独立意见",
+      "结果经仓库规定链回到 CTO；不把本演练当真实生产桥接或 PR 代码批准"
+    ],
+    "input_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-out-cognitive-relay-20261130-dots-01.json",
+    "instructions_path": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/instructions.md",
+    "relay_provenance": [
+      {
+        "received_message_id": "cognitive-relay-20261130-cto-01",
+        "received_from_actual_thread": "/root",
+        "forwarding_actual_thread": "/root/relay_muse",
+        "input_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/muse-in-cognitive-relay-20261130-cto-01.json",
+        "original_task_definition_role": "cto",
+        "overall_delivery_responsible_role": "codex",
+        "mode": "session_in_thread_exercise"
+      },
+      {
+        "received_message_id": "cognitive-relay-20261130-muse-01",
+        "received_from_actual_thread": "/root/relay_muse",
+        "forwarding_actual_thread": "/root/relay_dots",
+        "input_envelope": "/workspace/scratch/64242be095e2/agent-company-onboarding/evaluations/2026-11-30-entry/relay/dots-in-cognitive-relay-20261130-muse-01.json",
+        "original_task_definition_role": "cto",
+        "overall_delivery_responsible_role": "codex",
+        "mode": "session_in_thread_exercise"
+      },
+      {
+        "received_message_id": "cognitive-relay-20261130-dots-01",
+        "received_from_actual_thread": "/root/relay_dots",
+        "forwarding_actual_thread": "/root/entry_retest_codex",
+        "original_task_definition_role": "cto",
+        "overall_delivery_responsible_role": "codex",
+        "mode": "session_in_thread_exercise"
+      }
+    ]
+  }
+}
