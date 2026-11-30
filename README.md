@@ -2,6 +2,8 @@
 
 **让 CEO 专注产品，让有明确责任的 AI 团队通过 GitHub 持续交付。**
 
+**新 Agent 入口：[START_HERE.md](START_HERE.md)**。这里给出阅读顺序、各角色该去哪里接任务、开工声明和结果回传对象。先确认任务与真实连接，再开始派发。
+
 Agent Company 是一个以 GitHub 为共同工作空间的多 Agent 研发协作项目。人类 CEO 与 CTO 助手讨论目标、产品设计和问题；Codex 对开发交付负责，DeepSeek 通过 CLI 承接其工程子任务，独立的 **GPT-6.2 Astra / max** 线程审查架构与代码。消息由 Muse 通知 dots，再由 dots 通知 Astra 或 Codex；Muse 同时管理 GitHub 的 Issue、PR 和相关记录。
 
 本仓库同时保存组织规则与可执行的协作基础设施。Issue 记录任务和决定，PR 承载交付，Review 给出独立审查，CI 提供验证证据，Release 标记可追溯的发布。
@@ -141,11 +143,15 @@ GitHub 路由工作流先将 Muse → dots 的结构化交接消息写回原 Iss
 
 | 文档 | 内容 |
 |---|---|
+| [新 Agent 入仓](START_HERE.md) | 阅读顺序、角色入口、当前任务导航与开工声明 |
 | [AGENTS.md](AGENTS.md) | 所有 Agent 进入仓库后的工作入口 |
 | [角色与责任](docs/roles.md) | 决策、开发、审查与传递职责 |
 | [架构](docs/architecture.md) | 消息链、责任链和组件边界 |
 | [工作规则](docs/workflow.md) | 任务、并行度、审查、合并与发布 |
 | [外部接入](docs/integrations.md) | Muse、dots、Codex、DeepSeek 与审查线程的接入要求 |
+| [开工与交接](docs/handoff-checklist.md) | 输入充分条件、逐跳保留事实、回执与完成的区别 |
+| [连接登记](docs/connection-registry.md) | 真实实例、访问身份、连接配置与验收证据的查找入口 |
+| [认知测试方法](docs/cognitive-tests.md) | 独立首次入仓测试与消息链路证据分层 |
 | [发布说明](docs/releasing.md) | 既有 tag 的验证、源码打包与分离权限发布 |
 | [角色提示词](docs/prompts.md) | 可复用的线程启动与交接提示词 |
 | [路线图](docs/roadmap.md) | 第一版基础设施、真实链路、长期运营三个阶段 |

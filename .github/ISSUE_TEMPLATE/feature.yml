@@ -19,15 +19,21 @@ body:
   - type: dropdown
     id: owner_role
     attributes:
-      label: 下一步负责角色
+      label: 下一步内容责任角色
+      description: 谁对下一步成果负责；与当前消息接收方、GitHub 操作方分别记录。
       options:
         - cto — 分析和明确任务
         - codex — 实施与集成
         - astra_review — 独立架构或代码审查
         - dots — 任务交接与线程创建
-        - muse — 事件监听与接续
+        - muse — GitHub 记录管理、监听与通知
     validations:
       required: true
+  - type: textarea
+    id: handoff
+    attributes:
+      label: 输入版本与消息交接
+      description: 写明基准提交、设计或代码文件定位、当前发送方/接收方、结果回传对象和真实执行实例（未知则标待接入）。新 Agent 先读 START_HERE.md。
   - type: textarea
     id: acceptance
     attributes:
