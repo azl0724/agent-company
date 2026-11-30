@@ -61,6 +61,8 @@ python3 -m agent_company doctor --config company.local.json
 
 命令适配器由部署者配置固定的 argv。框架通过 JSON 标准输入提供任务，读取结构化标准输出；命令参数来自受信任配置，不把 Issue 或 PR 正文作为 shell 片段执行。
 
+DeepSeek Harness 已有具体的[原生只读调用器](native-harness.md)，用于 Codex 委派的入仓认知和分析。该入口提供固定版本、认证方式、真实 NDJSON 解析与失败/重放处理；它不表示当前环境已有有效 DeepSeek 登录，也不承担生产 Muse/dots 接续或代码写入。
+
 例如，用你自己维护的 dots 桥接程序替换本地配置中的 `adapters.dots`，其余角色配置保留。下面路径是需要替换的示意路径，不是任何供应商的既有客户端命令：
 
 ```json

@@ -27,7 +27,7 @@
 | Muse | [Muse 提示词](docs/prompts.md#musegithub-管理监听与通知)、[GitHub 入口](README.md#github-任务入口)、接入说明 | 接收 GitHub 事件、CTO 输入和 dots 回传；管理 Issue / PR，通知 dots，汇总给 CTO |
 | dots | [dots 提示词](docs/prompts.md#dots任务传递与线程安排)、接入说明的模型与回执要求 | 接收 Muse 通知；分发到 Astra 或 Codex；结果和阻塞返回 Muse |
 | Codex | [Codex 提示词](docs/prompts.md#codex总工程师)、[贡献指南](CONTRIBUTING.md)、相关代码和测试 | 接收 dots 开发任务；有限子任务交 DeepSeek；交付、待审信息与阻塞返回 dots |
-| DeepSeek | [DeepSeek 提示词](docs/prompts.md#deepseekcli-工程副手)、Codex 指定的代码和测试 | 只接 Codex 的有限子任务；补丁、验证和跨范围问题交回 Codex |
+| DeepSeek | [DeepSeek 提示词](docs/prompts.md#deepseekcli-工程副手)、[Harness 只读接入](docs/native-harness.md)、Codex 指定的代码和测试 | 只接 Codex 的有限子任务；补丁、验证和跨范围问题交回 Codex |
 | Astra | [架构审查](docs/prompts.md#astra架构设计审查)或[代码审查](docs/prompts.md#astra代码审查与复审)提示词、固定提交的设计 / diff | 接收 dots 的独立审查任务；发现、结论和阻塞返回 dots；实际配置须为 `gpt-6.2-astra / max` |
 
 CEO 是治理角色，与 CTO 的讨论不进入自动投递路由。合并由已有授权的独立集成角色决定并按实际权限执行；GitHub 操作账号、模型名称和独立身份分别核对。

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "message_id": "example:codex:deepseek:cognition:1",
+  "repository": "azl0724/agent-company",
+  "correlation_id": "example:issue:3",
+  "kind": "task.request",
+  "source_role": "codex",
+  "target_role": "deepseek",
+  "payload": {
+    "issue_number": 3,
+    "requested_role": "deepseek",
+    "base_sha": "d573c59fe5a9d4c5406ff959eebdfa4dddaef841",
+    "objective": "Read START_HERE.md, AGENTS.md, and the DeepSeek role entry. Return your role, entry sources, permitted scope, result recipient, and any missing runtime capability.",
+    "allowed_scope": "Read-only repository cognition; no code edits, commits, external messages, or publishing.",
+    "acceptance": "Use the exact input commit. Distinguish responsibility from transport. Report actual capability and blockers; do not claim downstream models have started."
+  }
+}
