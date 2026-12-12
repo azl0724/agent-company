@@ -9,6 +9,7 @@ import threading
 import unittest
 
 from agent_company.store import DuplicateMessageConflict, SQLiteStore, StoreError
+from agent_company.model_policy import profile_for
 
 
 REPO = "azl0724/agent-company"
@@ -19,7 +20,7 @@ def message(number=1):
     return {
         "schema_version": 1, "message_id": f"event:{number}", "repository": REPO,
         "correlation_id": "issue:1", "kind": "task.request", "source_role": "muse",
-        "target_role": "dots", "payload": {"goal": "a bounded task"},
+        "target_role": "dots", "payload": {"goal": "a bounded task", **profile_for("codex")},
     }
 
 
@@ -30,7 +31,7 @@ def manual_review(command="/company review", head_sha="a" * 40, comment_id=101):
         "issue_number": 7, "comment_id": comment_id, "command": command,
         "requested_role": "astra_review", "head_sha": head_sha,
         "review_type": "architecture" if command.endswith("architecture") else "code",
-        "model": "gpt-6.2-astra", "reasoning_effort": "max",
+        **profile_for("astra_review"),
         "content_trust": "untrusted_repository_content", "execution_policy": "read_only_review",
         "context_url": f"https://github.com/{REPO}/issues/7",
     }

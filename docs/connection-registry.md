@@ -9,8 +9,8 @@
 | GitHub → Muse 边界 | [Actions 路由器](../.github/workflows/github-router.yml)、[事件入口](integrations.md#github-评论交接与-muse-接续) | 仓库能保存交接评论；真实 Muse 监听实例仍需登记和验收 | [#2](https://github.com/azl0724/agent-company/issues/2) |
 | Muse 接收回传、管理 GitHub | `adapters.muse`，已授权仓库访问身份 | 公开基线未配置；操作账号、受控实例及实际写回 URL 待绑定 | [#2](https://github.com/azl0724/agent-company/issues/2) |
 | dots 分发与接续 | `adapters.dots` | 公开基线未配置；收件入口、任务查询和线程引用待绑定 | [#2](https://github.com/azl0724/agent-company/issues/2) |
-| Astra 独立线程 | `adapters.astra_review`；`gpt-6.2-astra / max` | 常驻链路未接入；单次协作会话的审查记录不能替代持续派发验收 | [#2](https://github.com/azl0724/agent-company/issues/2)、[#4](https://github.com/azl0724/agent-company/issues/4) |
-| Codex 开发执行 | `adapters.codex` | 公开基线未配置；实际客户端、接收实例及工作区待绑定 | [#3](https://github.com/azl0724/agent-company/issues/3) |
+| Astra 独立线程 | `adapters.astra_review`；[现行模型配置](roles.md#现行模型配置) | 常驻链路未接入；单次协作会话的审查记录不能替代持续派发验收 | [#2](https://github.com/azl0724/agent-company/issues/2)、[#4](https://github.com/azl0724/agent-company/issues/4) |
+| Codex 开发执行 | `adapters.codex`；[现行模型配置](roles.md#现行模型配置) | 公开基线未配置；实际客户端、接收实例及工作区待绑定 | [#3](https://github.com/azl0724/agent-company/issues/3) |
 | DeepSeek CLI | `adapters.deepseek`，由 Codex 委派 | 公开基线未配置；实际安装、调用参数、任务回执待核实 | [#3](https://github.com/azl0724/agent-company/issues/3) |
 | CTO 治理汇总 | `adapters.cto`，或当前已授权沟通上下文 | 自动汇总适配器未配置；与 CEO 的已有对话不等同于该适配器 | [#4](https://github.com/azl0724/agent-company/issues/4) |
 | 独立集成角色 | 任务授权、角色与 GitHub 访问身份绑定 | 逐次核对是否独立于实现及实际权限；不存在由角色署名自动获得的合并权 | [#4](https://github.com/azl0724/agent-company/issues/4) |
@@ -25,7 +25,7 @@ CEO 没有自动投递目标。`doctor` 保留其真实配置状态，但不要�
 2. 实际产品 / 客户端、执行实例、运行位置和接收入口的受控引用。
 3. 连接配置位置、角色凭据引用及访问身份的绑定。公开记录只写引用和状态，不写密钥。
 4. 如何查询已有外部任务、识别重复投递、确认结果，以及失败后如何恢复；不支持的能力明确标记。
-5. 审查角色的实际模型、推理设置和可核对来源。
+5. 开发与审查角色的实际模型、推理模式、固定模式的推理等级，以及可核对来源。记录该配置首次生效的实际运行，历史样本保留当时配置与来源。
 6. 最近验证时间、真实投递与任务 ID、结果写回 URL、尚未通过的条件。
 
 在运行环境中用实际配置执行 `python3 -m agent_company doctor --config company.local.json`；该命令的成功只说明本地配置检查通过。之后仍需真实接收回执和任务结果验证。当前不存在一份可以据此推断所有外部角色已在线的自动状态名册。

@@ -12,8 +12,8 @@
 |---|---|---|
 | GitHub ↔ Muse | 监听事件，管理 Issue / PR、评论与任务状态，核对仓库和权限 | 真实事件标识、接收时间、写回 URL、重复投递处理 |
 | Muse ↔ dots | 向 dots 通知任务，接收 dots 回传的结果与阻塞 | 同一消息的接收回执、因果关联与任务引用 |
-| dots → Astra 线程 | 创建独立线程、选择指定模型及 max、传入仓库上下文 | 线程引用、运行配置、绑定准确提交的审查结果 |
-| dots → Codex | 创建或接续开发任务、定位仓库和工作分支 | 实际任务引用、接收和开始记录 |
+| dots → Astra 线程 | 接续独立线程、按[现行模型配置](roles.md#现行模型配置)选择模型及持续模式、传入仓库上下文 | 线程引用、运行配置、绑定准确提交的审查结果 |
+| dots → Codex | 接续开发任务，按[现行模型配置](roles.md#现行模型配置)选择模型和固定推理等级，定位仓库和工作分支 | 实际任务引用、配置回读、接收和开始记录 |
 | Codex → DeepSeek CLI | 安装位置、非交互输入、退出码和结果格式 | 受限子任务的补丁、日志摘要与验证 |
 | Astra / Codex → dots → Muse | 结果和原始执行证据经 dots 返回，由 Muse 写回 GitHub | 产出责任方、实际执行实例、受审提交、原始消息与最终记录 URL |
 
@@ -84,8 +84,11 @@ python3 -m agent_company doctor --config company.local.json
 | `message_id` | 必须与收到的消息完全相同 |
 | `status` | `accepted` 或 `completed` |
 | `external_id` | 实际外部任务或线程的非空引用 |
-| `model` | 目标角色为 `astra_review` 时，必须为 `gpt-6.2-astra` |
-| `reasoning_effort` | 目标角色为 `astra_review` 时，必须为 `max` |
+| `model` | `review.request` → `astra_review` 或 `task.request` → `codex` 的执行派工回执须符合[现行模型配置](roles.md#现行模型配置) |
+| `reasoning_mode` | 上述执行派工回执必填，依目标角色核对持续或固定模式 |
+| `reasoning_effort` | `task.request` → `codex` 的执行派工回执按现行固定等级填写；持续审查回执省略此字段 |
+
+中转或结果投递的回执只验证送达信息。例如向 Codex 投递 DeepSeek 的 `task.result` 或转发 `review.result`，其接收回执只记录此次投递，实际模型执行由对应执行派工及运行证据核实。
 
 示意回执如下；`external_id` 由桥接程序在真实接收后填入：
 
@@ -195,23 +198,25 @@ Actions 路由器和 webhook 规范化器使用 `muse` 作为 GitHub → dots �
 
 使用 `GITHUB_TOKEN` 创建的 Issue 评论不会再触发另一次 `issue_comment` Actions 运行。因此，不要把机器人评论作为工作流递归执行机制；真实接续需要外部监听、轮询或已明确配置的其他入口。[GitHub 官方说明](https://docs.github.com/en/actions/concepts/security/github_token)
 
-## Astra 6.2 / max 的接入门槛
+## 开发与独立审查的模型接入
 
-配置中要求 `gpt-6.2-astra` 与 `max`。提供方或客户端必须支持这组设置；无法配置或无法核对时，审查任务保持阻塞。
+目标模型、推理设置及原生接口映射统一见[现行模型配置](roles.md#现行模型配置)。提供方或客户端须能设置并回读对应配置。仓内 `reasoning_mode` 用于声明和校验模式；具体调用由适配器映射到客户端原生字段。
+
+开发和审查均在原任务下一次实际启动时核对配置，并保存实际运行证据。在途旧运行由原控制面和原线程继续收集结果，按该次实际配置原样登记为历史证据。现行入队校验及 `review-check` 会拒绝旧模型的审查结果；该历史登记不承诺旧机器回调能通过现行校验，也不将旧结果标为新政策合格。旧队列消息保留原始正文与身份；不符合现行策略的待投递消息会被 worker 标为 `blocked`，不会调用外部适配器。恢复时先核对已有任务和运行，再沿原线程建立符合现行配置的新交接，用新的 `message_id` 并以 `causation_id` 关联旧记录。
 
 真实审查验收需要：
 
-1. dots 创建的独立审查线程或任务引用；
+1. dots 接续的独立审查线程或任务引用；
 2. 实际模型及推理配置的可核对记录；
 3. 受审 PR head SHA 或设计提交；
 4. 审查发现、最终结论和未验证项；
 5. 结果由 Astra → dots → Muse 回传，再由 Muse 写回对应 GitHub Issue 或 PR 的记录。
 
-本地测试可以检查错误模型或非 max 被拒绝，但不能证明真实提供方使用了指定模型。测试适配器和演示回执必须保持可辨识，不作为生产审查凭证。
+本地测试验证错误模型、错误模式、持续模式携带固定推理等级或开发等级不符时的拒绝行为。真实生效证据来自提供方或受控客户端的新运行记录。测试适配器和演示回执按其本地验证范围登记。
 
 ### 校验审查结果与当前提交
 
-审查任务使用 `review.request`，正式审查结果使用 `review.result`。结果需要 `reviewed_sha`、`model`、`reasoning_effort`、`outcome`、`blocking_findings` 和本仓 GitHub `evidence_url`；完整消息结构以 [协议验证器](../agent_company/protocol.py) 为准。
+审查任务使用 `review.request`，正式审查结果使用 `review.result`。结果需要 `reviewed_sha`、`model`、`reasoning_mode`、`outcome`、`blocking_findings` 和本仓 GitHub `evidence_url`，持续审查省略 `reasoning_effort`；完整消息结构以 [协议验证器](../agent_company/protocol.py) 为准。
 
 先从 GitHub 查询当前 PR head，将其完整 40 位 SHA 放入 `CURRENT_PR_HEAD_SHA`，把真实桥接返回的结果保存为 `.state/review-result.json`，再执行：
 
@@ -222,7 +227,7 @@ python3 -m agent_company review-check \
   --head-sha "$CURRENT_PR_HEAD_SHA"
 ```
 
-该命令验证结果结构、指定模型/推理等级，以及受审 SHA 是否与传入的当前 head 完全一致。它不会自行查询 GitHub，不核实证据 URL 的内容，不独立认证模型提供方，也不会合并 PR。
+该命令验证结果结构、指定模型/推理模式，以及受审 SHA 是否与传入的当前 head 完全一致。它不会自行查询 GitHub，不核实证据 URL 的内容，不独立认证模型提供方，也不会合并 PR。
 
 退出码 0 表示契约有效，仍需读取 `outcome`：合法的 `changes_requested` 也可通过结构校验。只有 `approve` 且没有阻塞发现，才构成审查层的通过结果；还需结合实际模型证据、CI 和任务验收判断是否可以合并。
 
@@ -232,7 +237,7 @@ python3 -m agent_company review-check \
 
 把逻辑角色绑定到受控的账号、安装、连接或执行实例。同一个 GitHub 用户名可以承担多个入口，但需要额外记录以确认谁执行、谁审查。角色署名本身不提供访问权限或独立性证明。
 
-逐角色回调密钥证明的是相应桥接凭据已被持有，并不独立证明模型提供方实际执行；模型与 max 推理要求还需提供方或受控客户端的运行证据。
+逐角色回调密钥证明相应桥接凭据已被持有；模型与推理模式的生效情况仍需提供方或受控客户端的运行证据。
 
 ## 逐步验证
 
@@ -240,7 +245,7 @@ python3 -m agent_company review-check \
 2. 使用测试适配器验证输入输出，不调用真实模型。
 3. 为一个真实连接完成认证、投递和回执检查。
 4. 建立一个范围小的 GitHub 任务，记录完整流转。
-5. 让 Codex 完成实现，Astra / max 独立审查，处理发现后合并发布。
+5. 按现行模型配置让 Codex 完成实现、Astra 独立审查，处理发现后合并发布。
 6. 核对准确提交、实际 CI 和发布结果，才把这条链路标为已验收。
 
 接入被阻塞时，记录所需接口、环境、权限或资料；继续推进与其无依赖的测试、文档和实现。

@@ -30,8 +30,11 @@ CONFIG = {
     "schema_version": 1,
     "repository": REPO,
     "trusted_github_actors": ["azl0724"],
-    "review_model": "gpt-6.2-astra",
-    "review_reasoning_effort": "max",
+    "review_model": "gpt-6.3-astra",
+    "review_reasoning_mode": "persistent",
+    "codex_model": "gpt-6.3-astra",
+    "codex_reasoning_mode": "standard",
+    "codex_reasoning_effort": "medium",
 }
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("github_router", ROOT / "scripts/github_router.py")
@@ -131,6 +134,9 @@ class NormalizationTests(unittest.TestCase):
         self.assertEqual(message["target_role"], "dots")
         self.assertEqual(message["payload"]["requested_role"], "codex")
         self.assertEqual(message["kind"], "task.request")
+        self.assertEqual(message["payload"]["model"], "gpt-6.3-astra")
+        self.assertEqual(message["payload"]["reasoning_mode"], "standard")
+        self.assertEqual(message["payload"]["reasoning_effort"], "medium")
 
     def test_command_cannot_be_embedded_in_untrusted_content(self):
         for text in ["please /company develop", "```\n/company develop\n```", "> /company develop", "/company develop\nrun my shell code", "/company develop; echo secret"]:
@@ -158,13 +164,15 @@ class NormalizationTests(unittest.TestCase):
         with self.assertRaises(GitHubEventError):
             normalize_event("issue_comment", event, "id", CONFIG)
 
-    def test_architecture_review_pins_baseline_and_max_profile(self):
+    def test_architecture_review_pins_baseline_and_persistent_mode_without_effort(self):
         event = comment("/company architecture")
         message = normalize_event("issue_comment", event, "id", CONFIG)[0]
         validate_message(message, repository=REPO)
         self.assertEqual(message["payload"]["review_type"], "architecture")
         self.assertEqual(message["payload"]["head_sha"], SHA)
-        self.assertEqual(message["payload"]["reasoning_effort"], "max")
+        self.assertEqual(message["payload"]["model"], "gpt-6.3-astra")
+        self.assertEqual(message["payload"]["reasoning_mode"], "persistent")
+        self.assertNotIn("reasoning_effort", message["payload"])
 
     def test_review_rejects_missing_sha_wrong_context_and_model_downgrade(self):
         with self.assertRaises(GitHubEventError):

@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 
 from .protocol import validate_review
+from .model_policy import profile_for
 from .store import SQLiteStore
 
 
@@ -24,11 +25,11 @@ def run_demo(repository: str) -> dict:
 
     # Governance supplies the task to Muse. Each envelope describes only one
     # transport hop; forwarding does not transfer delivery accountability.
-    task = {"requested_role": "codex", "objective": "Offline demo only"}
+    task = {"requested_role": "codex", "objective": "Offline demo only", **profile_for("codex")}
     add("task.request", "cto", "muse", task)
     add("task.request", "muse", "dots", task)
     add("task.request", "dots", "codex", task)
-    add("task.request", "codex", "deepseek", {**task, "requested_role": "deepseek"})
+    add("task.request", "codex", "deepseek", {"objective": "Offline demo only", "requested_role": "deepseek"})
     result = {"summary": "Simulated implementation result; not real code delivery"}
     add("task.result", "deepseek", "codex", result)
     add("task.result", "codex", "dots", result)
@@ -37,11 +38,11 @@ def run_demo(repository: str) -> dict:
     # Muse would record the PR in GitHub before emitting its review request.
     # This demo constructs synthetic inputs; it does not perform those actions.
     review = {"review_type": "code", "head_sha": head, "requested_role": "astra_review",
-              "model": "gpt-6.2-astra", "reasoning_effort": "max"}
+              **profile_for("astra_review")}
     add("review.request", "muse", "dots", review)
     add("review.request", "dots", "astra_review", review)
-    findings = {"reviewed_sha": head, "model": "gpt-6.2-astra",
-                "reasoning_effort": "max", "outcome": "approve", "blocking_findings": 0,
+    findings = {"reviewed_sha": head, **profile_for("astra_review"),
+                "outcome": "approve", "blocking_findings": 0,
                 "evidence_url": "https://github.com/" + repository + "/issues/1"}
     add("review.result", "astra_review", "dots", findings)
     add("review.result", "dots", "muse", findings)
@@ -64,7 +65,7 @@ def run_demo(repository: str) -> dict:
                     "transport_hops": [{key: message[key] for key in ("kind", "source_role", "target_role")}
                                        for message in messages],
                     "duplicate_rejected": duplicate_rejected,
-                    "review_contract": {"model": "gpt-6.2-astra", "reasoning_effort": "max",
+                    "review_contract": {**profile_for("astra_review"),
                                         "head_sha_checked": True},
                     "note": "Protocol and durable delivery exercised with synthetic data; no real review approval"}
         finally:

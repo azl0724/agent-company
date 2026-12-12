@@ -16,7 +16,11 @@ class CliTests(unittest.TestCase):
     def test_validate_and_offline_demo_are_honest_about_connections(self):
         validation = self.run_cli("validate", "--config", "company.json")
         self.assertEqual(validation.returncode, 0, validation.stderr)
-        self.assertFalse(json.loads(validation.stdout)["model_connections_verified"])
+        profiles = json.loads(validation.stdout)
+        self.assertFalse(profiles["model_connections_verified"])
+        self.assertEqual(profiles["review_profile"], {"model": "gpt-6.3-astra", "reasoning_mode": "persistent"})
+        self.assertEqual(profiles["codex_profile"], {
+            "model": "gpt-6.3-astra", "reasoning_mode": "standard", "reasoning_effort": "medium"})
         demo = self.run_cli("demo")
         self.assertEqual(demo.returncode, 0, demo.stderr)
         result = json.loads(demo.stdout)

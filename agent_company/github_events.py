@@ -11,11 +11,10 @@ import hashlib
 import re
 from typing import Any
 
+from .model_policy import ModelPolicyError, configured_profile
 
 MESSAGE_MARKER = "<!-- agent-company:message:v1 -->"
 COMMANDS = {"/company develop", "/company architecture", "/company review"}
-REVIEW_MODEL = "gpt-6.2-astra"
-REVIEW_EFFORT = "max"
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -151,10 +150,10 @@ def normalize_event(
     else:
         return []
 
-    if kind == "review.request":
-        if config.get("review_model") != REVIEW_MODEL or config.get("review_reasoning_effort") != REVIEW_EFFORT:
-            raise GitHubEventError("review policy must require gpt-6.2-astra with max reasoning")
-        result.update(model=REVIEW_MODEL, reasoning_effort=REVIEW_EFFORT)
+    try:
+        result.update(configured_profile(config, "astra_review" if kind == "review.request" else "codex"))
+    except ModelPolicyError as exc:
+        raise GitHubEventError(str(exc)) from exc
     message = {
         "schema_version": 1,
         "message_id": "gh-" + hashlib.sha256(identity.encode()).hexdigest(),

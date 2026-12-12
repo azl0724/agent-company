@@ -11,6 +11,7 @@ import sys
 import time
 
 from .config import ConfigError, ROLES, load_config, read_json
+from .model_policy import configured_profile
 from .protocol import DELIVERY_TARGET_ROLES, ProtocolError, validate_message, validate_review
 from .store import SQLiteStore, StoreError
 
@@ -31,7 +32,7 @@ def parser():
             child.add_argument("--db", default=".state/company.sqlite3")
         return child
 
-    command("validate", "Validate policy and fixed review model; no model invocation")
+    command("validate", "Validate review and development model profiles; no model invocation")
     command("doctor", "Report local bridge configuration; no network probes")
     command("demo", "Exercise synthetic handoffs offline; no external agents")
     q = command("enqueue", "Add a trusted operator-created envelope", db=True)
@@ -64,8 +65,8 @@ def main(argv=None):
         base_dir = Path(args.config).resolve().parent
         if args.command == "validate":
             emit({"valid": True, "repository": config["repository"],
-                  "review_model": config["review_model"],
-                  "review_reasoning_effort": config["review_reasoning_effort"],
+                  "review_profile": configured_profile(config, "astra_review"),
+                  "codex_profile": configured_profile(config, "codex"),
                   "model_connections_verified": False})
             return 0
         if args.command == "doctor":
@@ -94,7 +95,7 @@ def main(argv=None):
             validate_review(message, args.head_sha, repository=config["repository"])
             emit({"contract_valid": True, "outcome": message["payload"]["outcome"],
                   "reviewed_sha": args.head_sha, "merged": False,
-                  "note": "Checks a trusted bridge's reported model/effort and commit; does not independently attest provider identity"})
+                  "note": "Checks a trusted bridge's reported model/mode/effort and commit; does not independently attest provider identity"})
             return 0
         if args.command == "serve":
             from .webhook import create_server

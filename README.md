@@ -4,7 +4,7 @@
 
 **新 Agent 入口：[START_HERE.md](START_HERE.md)**。这里给出阅读顺序、各角色该去哪里接任务、开工声明和结果回传对象。先确认任务与真实连接，再开始派发。
 
-Agent Company 是一个以 GitHub 为共同工作空间的多 Agent 研发协作项目。人类 CEO 与 CTO 助手讨论目标、产品设计和问题；Codex 对开发交付负责，DeepSeek 通过 CLI 承接其工程子任务，独立的 **GPT-6.2 Astra / max** 线程审查架构与代码。消息由 Muse 通知 dots，再由 dots 通知 Astra 或 Codex；Muse 同时管理 GitHub 的 Issue、PR 和相关记录。
+Agent Company 是一个以 GitHub 为共同工作空间的多 Agent 研发协作项目。人类 CEO 与 CTO 助手讨论目标、产品设计和问题；Codex 对开发交付负责，DeepSeek 通过 CLI 承接其工程子任务，独立的 Astra 线程审查架构与代码。开发与审查使用[现行模型配置](docs/roles.md#现行模型配置)。消息由 Muse 通知 dots，再由 dots 通知 Astra 或 Codex；Muse 同时管理 GitHub 的 Issue、PR 和相关记录。
 
 本仓库同时保存组织规则与可执行的协作基础设施。Issue 记录任务和决定，PR 承载交付，Review 给出独立审查，CI 提供验证证据，Release 标记可追溯的发布。
 
@@ -19,7 +19,7 @@ flowchart TD
     GH["GitHub：Issue、PR 与记录"] -->|"任务与状态事件"| MUSE["Muse：监听与仓库管理"]
     MUSE -->|"创建、更新与写回"| GH
     MUSE -->|"通知"| DOTS["dots：任务分发与接续"]
-    DOTS -->|"独立审查任务"| ASTRA["GPT-6.2 Astra / max"]
+    DOTS -->|"独立审查任务"| ASTRA["Astra 独立审查"]
     DOTS -->|"开发任务"| CODEX["Codex：总工程师"]
     ASTRA -->|"审查结果"| DOTS
     CODEX -->|"交付与状态"| DOTS
@@ -55,7 +55,7 @@ Codex 对 PR 内容负责，Astra 对审查内容和结论负责；Muse 代为�
 - 为 GitHub 事件、任务消息和适配器建立统一入口。
 - 为重复事件、投递状态、失败和恢复提供可检查的本地行为。
 - 通过配置适配不同外部客户端，不猜测 Muse、dots 或 DeepSeek 的私有接口。
-- 将审查角色固定为 `gpt-6.2-astra`，推理等级固定为 `max`。
+- 按[现行模型配置](docs/roles.md#现行模型配置)校验开发与审查的模型和推理模式。
 - 提供 Issue / PR 约定、CI 和发布基础设施。
 
 **连接状态必须按证据报告。** 本地演示、适配器测试、GitHub CI 和真实模型执行是不同验证层。未配置的外部连接应显示为待接入或阻塞；不能用演示回执代替真实任务完成。[接入与运行边界](docs/integrations.md)
@@ -70,7 +70,7 @@ python3 -m unittest discover -s tests -v
 python3 -m agent_company demo --config company.json
 ```
 
-`validate` 检查配置及固定的审查模型策略，不调用模型。`demo` 使用合成消息验证本地交接，不创建真实 dots 线程或模型任务。
+`validate` 检查配置及现行开发、审查模型策略，不调用模型。`demo` 使用合成消息验证本地交接，不创建真实 dots 线程或模型任务。
 
 接着把示例任务加入本地持久队列并查看状态：
 
@@ -130,7 +130,7 @@ GitHub 路由工作流先将 Muse → dots 的结构化交接消息写回原 Iss
 1. CEO 与 CTO 澄清目标和约束。
 2. CTO 确定范围、依赖、验收标准和执行责任，交由 Muse 管理对应 Issue。
 3. Muse 监听事件并通知 dots，由 dots 通知 Astra 或 Codex。
-4. 架构有实质变化时，由 Astra 6.2 / max 先做独立设计审查。
+4. 架构有实质变化时，由 Astra 按现行模型配置先做独立设计审查。
 5. Codex 组织开发，通过 CLI 委派适合 DeepSeek 的子任务，并负责集成验证。
 6. Codex 准备代码、PR 内容、测试、文档和未覆盖项，经 dots 回传，由 Muse 创建或更新 PR；CI 执行检查。
 7. Astra 审查当前 PR 提交，结论经 dots → Muse 写回；需要修复时，Muse 通知 dots，再由 dots 通知 Codex。
@@ -163,7 +163,7 @@ GitHub 路由工作流先将 Muse → dots 的结构化交接消息写回原 Iss
 - **仓库优先**：从仓库恢复上下文，将重要决定和证据写回仓库。
 - **责任明确**：每项工作都有负责人和验收条件；委派、消息转发和 GitHub 代理操作不会转移交付或审查责任。
 - **少量并行**：默认最多 3 个活跃实施 PR，同一关键文件的冲突工作串行处理。
-- **审查独立**：架构与代码审查使用指定模型及推理等级，针对准确提交给结论。
+- **审查独立**：架构与代码审查使用指定模型及推理模式，针对准确提交给结论。
 - **状态可信**：区分待分派、已投递、执行中、待审查、阻塞和已完成。
 - **用户低介入**：普通实施细节由负责角色推进，实质产品取舍与无法自行解除的阻塞才交回 CEO。
 

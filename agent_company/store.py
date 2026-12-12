@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
+from .model_policy import profile_for
 from .protocol import ProtocolError, canonical_json, validate_message
 
 
@@ -49,7 +50,7 @@ def _repository(value: Any) -> str:
             "schema_version": 1, "message_id": "queue:repository:validation",
             "repository": value, "correlation_id": "queue:repository",
             "kind": "task.request", "source_role": "muse", "target_role": "dots",
-            "payload": {},
+            "payload": profile_for("codex"),
         })
     except ProtocolError as exc:
         raise StoreError("queue repository must be a valid owner/name") from exc

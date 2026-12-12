@@ -2,6 +2,7 @@ import copy
 import unittest
 
 from agent_company.protocol import ProtocolError, canonical_json, validate_message, validate_review
+from agent_company.model_policy import profile_for
 
 
 REPO = "azl0724/agent-company"
@@ -12,7 +13,7 @@ def task(**updates):
     value = {
         "schema_version": 1, "message_id": "github:issue:12:opened", "repository": REPO,
         "correlation_id": "issue:12", "kind": "task.request", "source_role": "muse",
-        "target_role": "dots", "payload": {"issue_number": 12, "requested_role": "codex", "title": "实现目标"},
+        "target_role": "dots", "payload": {"issue_number": 12, "requested_role": "codex", "title": "实现目标", **profile_for("codex")},
     }
     value.update(updates)
     return value
@@ -20,14 +21,14 @@ def task(**updates):
 
 def review_request():
     return task(kind="review.request", source_role="dots", target_role="astra_review", payload={
-        "model": "gpt-6.2-astra", "reasoning_effort": "max", "head_sha": SHA,
+        **profile_for("astra_review"), "head_sha": SHA,
         "review_type": "code", "pr_number": 1, "requested_role": "astra_review",
     })
 
 
 def review_result():
     return task(kind="review.result", source_role="astra_review", target_role="dots", payload={
-        "model": "gpt-6.2-astra", "reasoning_effort": "max", "reviewed_sha": SHA,
+        **profile_for("astra_review"), "reviewed_sha": SHA,
         "outcome": "approve", "blocking_findings": 0,
         "evidence_url": f"https://github.com/{REPO}/pull/1#issuecomment-123",
     })
@@ -66,7 +67,7 @@ class ProtocolTests(unittest.TestCase):
                 validate_message(task(**changes))
 
     def test_implementation_goes_through_muse_and_dots_before_codex_delegates(self):
-        payload = {"issue_number": 12, "requested_role": "codex", "goal": "a bounded implementation"}
+        payload = {"issue_number": 12, "requested_role": "codex", "goal": "a bounded implementation", **profile_for("codex")}
         for source, target in (("cto", "muse"), ("muse", "dots"), ("dots", "codex")):
             with self.subTest(source=source, target=target):
                 envelope = validate_message(task(source_role=source, target_role=target, payload=payload))
@@ -134,7 +135,10 @@ class ProtocolTests(unittest.TestCase):
 
     def test_required_review_profile_cannot_be_downgraded(self):
         for factory in (review_request, review_result):
-            for key, value in (("model", "gpt-6.2-sol"), ("reasoning_effort", "high"), ("reasoning_effort", None)):
+            for key, value in (("model", "gpt-6.2-astra"), ("model", "gpt-6.2-sol"),
+                               ("reasoning_mode", "standard"), ("reasoning_mode", None),
+                               ("reasoning_effort", "persistent"), ("reasoning_effort", "max"),
+                               ("reasoning_effort", "high"), ("reasoning_effort", None)):
                 message = factory()
                 message["payload"][key] = value
                 with self.subTest(key=key, value=value), self.assertRaises(ProtocolError):

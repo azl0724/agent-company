@@ -12,7 +12,8 @@ receipt = {
     "status": "accepted",
     "external_id": "example-simulation-only",
 }
-if message["target_role"] == "astra_review":
-    receipt["model"] = "gpt-6.2-astra"
-    receipt["reasoning_effort"] = "max"
+if message["target_role"] == "astra_review" or (message["target_role"] == "codex" and message["kind"] == "task.request"):
+    # This is deliberately a synthetic echo, never execution evidence.
+    receipt.update({key: message["payload"][key] for key in
+                    ("model", "reasoning_mode", "reasoning_effort") if key in message["payload"]})
 print(json.dumps(receipt))

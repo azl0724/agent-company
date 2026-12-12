@@ -10,8 +10,9 @@ import subprocess
 import sys
 import threading
 
-from .config import MAX_JSON_BYTES, REVIEW_EFFORT, REVIEW_MODEL, credential_allowed
-from .protocol import ProtocolError, canonical_json
+from .config import MAX_JSON_BYTES, credential_allowed
+from .model_policy import ModelPolicyError, PROFILE_FIELDS, require_profile
+from .protocol import ProtocolError, canonical_json, validate_message
 
 _BASE_ENV = frozenset({"PATH", "HOME", "USERPROFILE", "USER", "LOGNAME", "SYSTEMROOT", "WINDIR",
                        "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL", "LC_CTYPE",
@@ -40,15 +41,19 @@ def validate_receipt(message: dict, receipt: dict) -> dict:
     external_id = receipt.get("external_id")
     if not isinstance(external_id, str) or not external_id or len(external_id) > 512:
         raise AdapterError("Adapter must return an external task/thread identifier")
-    for key in ("model", "reasoning_effort"):
+    for key in PROFILE_FIELDS:
         if key in receipt and (not isinstance(receipt[key], str) or not 0 < len(receipt[key]) <= 128):
             raise AdapterError(f"Receipt {key} must be a bounded string")
-    if message["target_role"] == "astra_review":
-        if receipt.get("model") != REVIEW_MODEL or receipt.get("reasoning_effort") != REVIEW_EFFORT:
-            raise AdapterError("Review adapter must attest gpt-6.2-astra/max; model fallback rejected")
+    role = message["target_role"]
+    if role == "astra_review" or (role == "codex" and message["kind"] == "task.request"):
+        try:
+            require_profile(message["payload"], role)
+            require_profile(receipt, role)
+        except ModelPolicyError as exc:
+            raise AdapterError(str(exc)) from exc
     # A delivery receipt, including status=completed, is NOT a review approval.
     # Keep only protocol metadata: do not persist provider logs or secrets.
-    keys = {"message_id", "status", "external_id", "model", "reasoning_effort"}
+    keys = {"message_id", "status", "external_id", *PROFILE_FIELDS}
     return {key: receipt[key] for key in keys if key in receipt}
 
 
@@ -177,6 +182,10 @@ def _http(adapter: dict, message: dict) -> dict:
 
 
 def deliver(message: dict, adapter: dict, base_dir: str | Path = ".") -> dict:
+    try:
+        message = validate_message(message)
+    except ProtocolError as exc:
+        raise AdapterError(str(exc)) from exc
     kind = adapter.get("kind", "unconfigured")
     if kind == "unconfigured":
         raise AdapterUnavailable(f"No bridge configured for role {message['target_role']}")
