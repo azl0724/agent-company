@@ -42,7 +42,7 @@ def parser():
     q.add_argument("--file", "--event-file", dest="file", required=True)
     q.add_argument("--delivery-id", required=True)
     q = command("status", "Show durable message delivery state", db=True)
-    q = command("retry", "Requeue a blocked/dead delivery after fixing its bridge", db=True)
+    q = command("retry", "Requeue a blocked/dead delivery without a recorded acceptance", db=True)
     q.add_argument("--message-id", required=True)
     q = command("work", "Deliver queued envelopes to configured local/HTTP bridges", db=True)
     q.add_argument("--execute", action="store_true", help="Actually invoke configured bridges")
@@ -127,9 +127,12 @@ def main(argv=None):
             except GitHubAPIError as exc:
                 raise ConfigError("GitHub metadata could not be verified; retry ingestion later") from exc
             messages = [validate_message(msg, repository=config["repository"]) for msg in messages]
-            emit({"queued": sum(store.put_github_event(msg) for msg in messages), "matched": len(messages),
-                  "models_invoked": False})
-            return 0
+            queued, conflicts = store.put_github_batch(messages)
+            result = {"queued": queued, "matched": len(messages), "models_invoked": False}
+            if conflicts:
+                result.update(error="DuplicateMessageConflict", conflicts=conflicts)
+            emit(result)
+            return 2 if conflicts else 0
         if args.command == "status":
             emit({"repository": config["repository"], "messages": store.list_messages(),
                   "note": "delivered means acknowledged handoff, not finished product work"})

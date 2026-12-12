@@ -100,7 +100,9 @@ python3 -m agent_company doctor --config company.local.json
 }
 ```
 
-**投递回执不是审查结果。** 即使回执为 `completed`，worker 仍只标记交接已送达；审查批准需要另外的 `review.result` 及准确提交校验。`examples/bridge_receipt.py` 只用于本地协议测试，不应配置为生产模型适配器或被用来声称真实审查完成。
+**投递回执不是审查结果。** 即使合规回执为 `completed`，worker 仍只标记交接已送达；审查批准需要另外的 `review.result` 及准确提交校验。`examples/bridge_receipt.py` 只用于本地协议测试，不应配置为生产模型适配器或被用来声称真实审查完成。
+
+若执行派工回执的 `message_id` 匹配、状态为 `accepted` 或 `completed` 且有有效 `external_id`，但模型或推理配置缺失或不符，worker 会将投递标为 `blocked` 并记录 `profile mismatch`。用 `status` 查看首次受理的消息 ID、状态、外部引用及符合长度限制的配置字符串。此时不会自动重发，`retry` 也会拒绝重排。先用原外部引用核对执行状态和副作用，确需继续时再沿原线程建立符合现行配置的关联交接。原回执不能证明配置合格或任务完成。
 
 适配脚本还应保持以下语义：
 
@@ -191,6 +193,10 @@ python3 -m agent_company work --config company.local.json --execute
 当前 Actions 路由器支持受信任账号的三条完整评论命令：`/company develop`、`/company architecture` 和 `/company review`。它查询必要的当前提交信息，把规范化消息持久写回原 Issue / PR。PR CI 完成事件也可生成与当前 head 对应的审查交接。
 
 人工评论命令的消息 ID 固定由仓库、`comment.id` 和命令构成，不包含实时 head；`/company review` 与 `/company architecture` 在首次接收时把当时的 SHA 持久绑定到任务。同一评论重放时，即使分支已前进，仍沿用首个任务；需要审查新提交时，应新发一条命令评论。Webhook 和 CLI `ingest` 使用队列的 `put_github_event` 保留首次绑定，Actions 保留首次写回的交接评论。自动 PR 审查仍按 PR 编号与 head SHA 区分任务，新 head 会产生新任务。其他回调继续遵守消息不可变约束，不能用相同 ID 替换原消息内容。
+
+模型策略变更后，Webhook 和 `ingest` 仍按现行配置和身份规则校验新输入。若同一事件已用上一版格式入队（开发未写模型配置，审查仅写 `gpt-6.2-astra` 和 `max`），仅在事件标识和其余内容一致时按重复处理，人工审查仍绑定首次 SHA。旧消息正文、摘要、状态和回执不变，批次内后续 PR 继续处理。该规则不允许直接投递旧配置，也不适用于 `/messages` 或 `enqueue`。
+
+GitHub 批次先整体完成认证（Webhook）、元数据核验、规范化和协议校验。入队时若某个 ID 对应的内容确有冲突，保留原记录并继续处理其他独立消息。此时 `ingest` 退出 2，Webhook 返回 HTTP 400，响应的 `conflicts` 列出冲突消息 ID，`queued`（CLI）或 `added`（Webhook）给出实际新增数。
 
 写回的交接记录表示“等待外部适配器”，不表示 Muse 已运行、dots 已建线程或 Codex 已开工。核心没有调用 ChatGPT dots 的私有接口。外部 Muse 或操作者自有桥接程序应读取这些记录，并按消息 ID 去重后投递。
 

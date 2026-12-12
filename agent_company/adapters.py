@@ -27,6 +27,14 @@ class AdapterUnavailable(AdapterError):
     pass
 
 
+class ReceiptProfileMismatch(AdapterError):
+    """An identifiable external acceptance requires reconciliation, not redelivery."""
+
+    def __init__(self, receipt: dict, reason: str):
+        super().__init__(f"Execution profile mismatch; reconcile the external task before resuming. {reason}")
+        self.receipt = receipt
+
+
 def validate_receipt(message: dict, receipt: dict) -> dict:
     if not isinstance(receipt, dict):
         raise AdapterError("Adapter receipt must be a JSON object")
@@ -41,20 +49,22 @@ def validate_receipt(message: dict, receipt: dict) -> dict:
     external_id = receipt.get("external_id")
     if not isinstance(external_id, str) or not external_id or len(external_id) > 512:
         raise AdapterError("Adapter must return an external task/thread identifier")
+    # Preserve only bounded metadata, even when the execution profile is invalid.
+    metadata = {key: receipt[key] for key in ("message_id", "status", "external_id")}
     for key in PROFILE_FIELDS:
-        if key in receipt and (not isinstance(receipt[key], str) or not 0 < len(receipt[key]) <= 128):
-            raise AdapterError(f"Receipt {key} must be a bounded string")
+        if isinstance(receipt.get(key), str) and 0 < len(receipt[key]) <= 128:
+            metadata[key] = receipt[key]
     role = message["target_role"]
     if role == "astra_review" or (role == "codex" and message["kind"] == "task.request"):
         try:
             require_profile(message["payload"], role)
             require_profile(receipt, role)
         except ModelPolicyError as exc:
-            raise AdapterError(str(exc)) from exc
-    # A delivery receipt, including status=completed, is NOT a review approval.
-    # Keep only protocol metadata: do not persist provider logs or secrets.
-    keys = {"message_id", "status", "external_id", *PROFILE_FIELDS}
-    return {key: receipt[key] for key in keys if key in receipt}
+            raise ReceiptProfileMismatch(metadata, str(exc)) from exc
+    for key in PROFILE_FIELDS:
+        if key in receipt and key not in metadata:
+            raise AdapterError(f"Receipt {key} must be a bounded string")
+    return metadata
 
 
 def _decode(raw: bytes) -> dict:

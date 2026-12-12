@@ -11,10 +11,11 @@ import unittest
 from unittest.mock import patch
 
 from agent_company.adapters import AdapterError, deliver, validate_receipt
+from agent_company.cli import main
 from agent_company.config import ConfigError, load_config, validate_config
 from agent_company.github_events import GitHubEventError, normalize_event
 from agent_company.protocol import ProtocolError, validate_message, validate_review
-from agent_company.store import DuplicateMessageConflict, SQLiteStore
+from agent_company.store import DuplicateMessageConflict, SQLiteStore, StoreError
 from agent_company.worker import work_once
 
 
@@ -108,6 +109,122 @@ class ModelPolicyTests(unittest.TestCase):
                 receipt.update(reported)
                 with self.subTest(kind=kind, reported=reported), self.assertRaises(AdapterError):
                     validate_receipt(request, receipt)
+
+    def test_accepted_wrong_profile_blocks_without_redelivery_or_loss_of_reference(self):
+        for kind in ("task.request", "review.request"):
+            for status in ("accepted", "completed"):
+                now = 100
+                with self.subTest(kind=kind, status=status), SQLiteStore(":memory:", clock=lambda: now) as store:
+                    request = message(kind)
+                    store.put(request)
+                    config = load_config(ROOT / "company.json")
+                    config["adapters"][request["target_role"]] = {"kind": "command"}
+                    receipt = {"message_id": request["message_id"], "status": status,
+                               "external_id": "synthetic-first", "model": "wrong-model"}
+                    response = {**receipt, "logs": "private"}
+                    if status == "accepted":
+                        response["reasoning_effort"] = ["private"]
+                    else:
+                        receipt.update(reasoning_mode="standard", reasoning_effort="max")
+                        response.update(receipt)
+                    with patch("agent_company.adapters._command", return_value=response) as bridge:
+                        result = work_once(store, config, execute=True)
+                        now += 360
+                        later = work_once(store, config, execute=True)
+                        bridge.assert_called_once()
+                    self.assertEqual(later["state"], "idle")
+                    self.assertEqual(result["state"], "blocked")
+                    self.assertIn("profile mismatch", result["reason"])
+                    self.assertFalse(result["task_completed"])
+                    with self.assertRaises(StoreError):
+                        store.requeue(request["message_id"])
+                    row, = store.list_messages()
+                    self.assertEqual(row["state"], "blocked")
+                    self.assertEqual(row["receipt"], receipt)
+                    self.assertEqual(row["last_error"], result["reason"])
+
+    def test_legacy_comment_replay_keeps_original_binding_and_rejects_other_changes(self):
+        config = load_config(ROOT / "company.json")
+        for command in ("develop", "architecture", "review"):
+            event = {"repository": {"full_name": REPO}, "sender": {"login": "azl0724"},
+                     "action": "created", "issue": {"number": 1, "pull_request": {"url": "ignored"}},
+                     "_company_context": {"head_sha": SHA},
+                     "comment": {"id": 1, "body": "/company " + command, "user": {"login": "azl0724"}}}
+            current, = normalize_event("issue_comment", event, "test", config)
+            legacy = copy.deepcopy(current)
+            for key in CODEX:
+                legacy["payload"].pop(key, None)
+            if command != "develop":
+                legacy["payload"].update(model="gpt-6.2-astra", reasoning_effort="max")
+                current["payload"]["head_sha"] = "b" * 40
+            with self.subTest(command=command), SQLiteStore(":memory:") as store:
+                seed_legacy(store, legacy, "delivered", {"external_id": "synthetic-history"})
+                before = tuple(store.conn.execute("SELECT * FROM messages").fetchone())
+                with self.assertRaises(DuplicateMessageConflict):
+                    store.put(current)
+                for change in ({"issue_number": 2}, {"content_trust": "trusted"}, {"comment_id": True}):
+                    changed = dict(current, payload={**current["payload"], **change})
+                    with self.assertRaises(DuplicateMessageConflict):
+                        store.put_github_event(changed)
+                self.assertFalse(store.put_github_event(current))
+                self.assertEqual(tuple(store.conn.execute("SELECT * FROM messages").fetchone()), before)
+
+    def test_historical_replay_exception_requires_known_profile_and_valid_original_sha(self):
+        config = load_config(ROOT / "company.json")
+        event = {"repository": {"full_name": REPO}, "sender": {"login": "azl0724"},
+                 "action": "created", "issue": {"number": 1}, "_company_context": {"base_sha": SHA},
+                 "comment": {"id": 1, "body": "/company architecture", "user": {"login": "azl0724"}}}
+        current, = normalize_event("issue_comment", event, "test", config)
+        for change in ({"model": "unknown"}, {"reasoning_mode": "persistent"},
+                       {"head_sha": "truncated"}, {"reasoning_effort": "medium"}):
+            historical = copy.deepcopy(current)
+            historical["payload"].pop("reasoning_mode")
+            historical["payload"].update(model="gpt-6.2-astra", reasoning_effort="max")
+            historical["payload"].update(change)
+            with self.subTest(change=change), SQLiteStore(":memory:") as store:
+                seed_legacy(store, historical)
+                with self.assertRaises(DuplicateMessageConflict):
+                    store.put_github_event(current)
+
+    def test_ingest_ci_batch_continues_after_historical_pr_review(self):
+        self._ingest_ci_batch(conflict=False)
+
+    def test_ingest_ci_batch_reports_conflict_and_still_queues_independent_pr(self):
+        self._ingest_ci_batch(conflict=True)
+
+    def _ingest_ci_batch(self, *, conflict):
+        config = load_config(ROOT / "company.json")
+        repo = {"full_name": REPO}
+        prs = [{"number": number, "state": "open", "base": {"repo": repo}, "head": {"sha": SHA}}
+               for number in (1, 2)]
+        event = {"repository": repo, "action": "completed", "workflow_run": {
+            "id": 7, "name": "CI", "event": "pull_request", "repository": repo, "head_sha": SHA,
+            "pull_requests": [{"number": 1}, {"number": 2}]}}
+        legacy, = normalize_event("pull_request", {"repository": repo, "action": "opened",
+                                                  "pull_request": prs[0]}, "test", config)
+        legacy["payload"].pop("reasoning_mode")
+        legacy["payload"].update(model="gpt-6.2-astra", reasoning_effort="max")
+        if conflict:
+            legacy["payload"]["head_sha"] = "b" * 40
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.sqlite3"
+            source = Path(tmp) / "event.json"
+            source.write_text(json.dumps(event))
+            with SQLiteStore(path) as store:
+                seed_legacy(store, legacy, "delivered", {"external_id": "synthetic-history"})
+                before = tuple(store.conn.execute("SELECT * FROM messages").fetchone())
+            with patch("agent_company.github_api.GitHubClient.request", side_effect=prs), patch("agent_company.cli.emit") as emit:
+                code = main(["ingest", "--config", str(ROOT / "company.json"), "--db", str(path),
+                             "--file", str(source), "--delivery-id", "test", "--event", "workflow_run"])
+                self.assertEqual(code, 2 if conflict else 0, emit.call_args)
+                expected = {"queued": 1, "matched": 2, "models_invoked": False}
+                if conflict:
+                    expected.update(error="DuplicateMessageConflict", conflicts=[legacy["message_id"]])
+                emit.assert_called_once_with(expected)
+            with SQLiteStore(path) as store:
+                self.assertEqual(tuple(store.conn.execute("SELECT * FROM messages WHERE state='delivered'").fetchone()), before)
+                self.assertEqual(store.claim("test")["message"]["payload"]["pr_number"], 2)
+                self.assertIsNone(store.claim("test"))
 
     def test_old_review_request_stops_before_any_bridge_call_and_cannot_approve(self):
         for kind in ("review.request", "review.result"):
