@@ -2,11 +2,14 @@
 
 import copy
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from itertools import product
 import json
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -142,6 +145,86 @@ class ModelPolicyTests(unittest.TestCase):
                     self.assertEqual(row["state"], "blocked")
                     self.assertEqual(row["receipt"], receipt)
                     self.assertEqual(row["last_error"], result["reason"])
+
+    def test_invalid_extra_fields_preserve_acceptance_across_restart_on_both_transports(self):
+        # Both bridges record actual invocations before returning the same fixture.
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                with calls.open("ab") as log:
+                    log.write(b"x")
+                body = response.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        with tempfile.TemporaryDirectory() as tmp, ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            calls = Path(tmp) / "calls"
+            response = Path(tmp) / "receipt.json"
+            adapters = [
+                {"kind": "command", "cwd": tmp, "argv": [sys.executable, "-c",
+                 "import sys; sys.stdin.read(); open('calls','ab').write(b'x'); "
+                 "sys.stdout.buffer.write(open('receipt.json','rb').read())"]},
+                {"kind": "http", "url": f"http://127.0.0.1:{server.server_port}/"},
+            ]
+            cases = product(adapters, (("task.request", CODEX), ("review.request", REVIEW)),
+                            ("accepted", "completed"), (("run_id", 2**63), ("log", "x" * 65_537)))
+            try:
+                for adapter, (kind, profile), status, (key, value) in cases:
+                    with self.subTest(bridge=adapter["kind"], kind=kind, status=status, extra=key):
+                        request = message(kind)
+                        mid = request["message_id"]
+                        core = {"message_id": mid, "status": status, "external_id": "one"}
+                        response.write_text(json.dumps({**core, **profile, key: value}))
+                        calls.write_bytes(b"")
+                        config = load_config(ROOT / "company.json")
+                        config["adapters"][request["target_role"]] = adapter
+                        path = Path(tmp) / f"{adapter['kind']}-{kind}-{status}-{key}.sqlite3"
+                        with SQLiteStore(path, clock=lambda: 0) as store:
+                            store.put(request)
+                            result = work_once(store, config, execute=True)
+                        with SQLiteStore(path, clock=lambda: 360) as store:
+                            later = work_once(store, config, execute=True)
+                            self.assertEqual(calls.read_bytes(), b"x")
+                            self.assertEqual(later["state"], "idle")
+                            self.assertEqual(result["state"], "blocked")
+                            self.assertFalse(result["task_completed"])
+                            with self.assertRaises(StoreError):
+                                store.requeue(mid)
+                            row, = store.list_messages()
+                            self.assertEqual(row["receipt"], core)
+                            self.assertEqual(row["state"], "blocked")
+                            self.assertEqual(row["total_attempts"], 1)
+                            self.assertIn("reconcile", row["last_error"])
+            finally:
+                server.shutdown()
+                thread.join()
+
+    def test_undecodable_oversized_or_unbound_response_is_not_an_acceptance(self):
+        request = message("task.request")
+        core = {"message_id": request["message_id"], "status": "accepted", "external_id": "one"}
+        valid = json.dumps({**core, **CODEX})
+        config = load_config(ROOT / "company.json")
+        bad = [valid[:-1], valid + " " * (2**20), json.dumps({**core, "run_id": float("nan")}),
+               json.dumps({**core, "message_id": "different"}), json.dumps({**core, "external_id": "  "}),
+               json.dumps({**core, "external_id": ""}), json.dumps({**core, "external_id": "\ud800"}),
+               json.dumps({**core, "status": "unknown"})]
+        with tempfile.TemporaryDirectory() as tmp:
+            config["adapters"]["codex"] = {"kind": "command", "cwd": tmp, "argv": [
+                sys.executable, "-c", "import sys; sys.stdout.buffer.write(open('receipt','rb').read())"]}
+            for index, body in enumerate(bad):
+                with self.subTest(index=index), SQLiteStore(":memory:") as store:
+                    (Path(tmp) / "receipt").write_text(body)
+                    store.put(request)
+                    self.assertEqual(work_once(store, config, execute=True)["state"], "delivery_failed")
+                    row, = store.list_messages()
+                    self.assertIsNone(row["receipt"])
 
     def test_legacy_comment_replay_keeps_original_binding_and_rejects_other_changes(self):
         config = load_config(ROOT / "company.json")

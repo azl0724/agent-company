@@ -27,30 +27,39 @@ class AdapterUnavailable(AdapterError):
     pass
 
 
-class ReceiptProfileMismatch(AdapterError):
+class AcceptedReceiptError(AdapterError):
     """An identifiable external acceptance requires reconciliation, not redelivery."""
 
     def __init__(self, receipt: dict, reason: str):
-        super().__init__(f"Execution profile mismatch; reconcile the external task before resuming. {reason}")
+        super().__init__(f"Please reconcile the external task before resuming. {reason}")
         self.receipt = receipt
+
+
+class ReceiptProfileMismatch(AcceptedReceiptError):
+    """The reported execution profile does not meet the requested policy."""
 
 
 def validate_receipt(message: dict, receipt: dict) -> dict:
     if not isinstance(receipt, dict):
         raise AdapterError("Adapter receipt must be a JSON object")
-    try:
-        canonical_json(receipt)
-    except ProtocolError as exc:
-        raise AdapterError("Adapter receipt exceeds the bounded JSON contract") from exc
     if receipt.get("message_id") != message["message_id"]:
         raise AdapterError("Receipt message_id does not match the delivered message")
     if not isinstance(receipt.get("status"), str) or receipt["status"] not in {"accepted", "completed"}:
         raise AdapterError("Adapter did not accept the message")
     external_id = receipt.get("external_id")
-    if not isinstance(external_id, str) or not external_id or len(external_id) > 512:
+    if not isinstance(external_id, str) or not external_id.strip() or len(external_id) > 512:
         raise AdapterError("Adapter must return an external task/thread identifier")
-    # Preserve only bounded metadata, even when the execution profile is invalid.
+    # A decoded acceptance must itself be safe to persist. An invalid extension
+    # must never erase that reference or cause another external dispatch.
     metadata = {key: receipt[key] for key in ("message_id", "status", "external_id")}
+    try:
+        canonical_json(metadata)
+    except ProtocolError as exc:
+        raise AdapterError("Invalid acceptance identifiers") from exc
+    try:
+        canonical_json(receipt)
+    except ProtocolError as exc:
+        raise AcceptedReceiptError(metadata, "Adapter receipt violates the bounded JSON contract") from exc
     for key in PROFILE_FIELDS:
         if isinstance(receipt.get(key), str) and 0 < len(receipt[key]) <= 128:
             metadata[key] = receipt[key]
@@ -60,18 +69,23 @@ def validate_receipt(message: dict, receipt: dict) -> dict:
             require_profile(message["payload"], role)
             require_profile(receipt, role)
         except ModelPolicyError as exc:
-            raise ReceiptProfileMismatch(metadata, str(exc)) from exc
+            raise ReceiptProfileMismatch(metadata, f"Execution profile mismatch. {exc}") from exc
     for key in PROFILE_FIELDS:
         if key in receipt and key not in metadata:
-            raise AdapterError(f"Receipt {key} must be a bounded string")
+            raise AcceptedReceiptError(metadata, f"Receipt {key} must be a bounded string")
     return metadata
+
+
+def _reject_non_json_constant(value: str) -> None:
+    # Python's decoder otherwise accepts NaN and Infinity as JSON literals.
+    raise ValueError("Invalid JSON number")
 
 
 def _decode(raw: bytes) -> dict:
     if len(raw) > MAX_JSON_BYTES:
         raise AdapterError("Adapter response exceeds 1 MiB")
     try:
-        result = json.loads(raw)
+        result = json.loads(raw, parse_constant=_reject_non_json_constant)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         raise AdapterError("Adapter must emit one UTF-8 JSON receipt") from exc
     if not isinstance(result, dict):
