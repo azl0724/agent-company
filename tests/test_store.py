@@ -413,7 +413,7 @@ class StoreTests(unittest.TestCase):
             SQLiteStore(self.path, repository=OTHER_REPO)
         self.assertEqual(self.store.conn.execute("PRAGMA user_version").fetchone()[0], 1)
         with SQLiteStore(self.path, clock=self.clock) as migrated:
-            self.assertEqual(migrated.conn.execute("PRAGMA user_version").fetchone()[0], 2)
+            self.assertEqual(migrated.conn.execute("PRAGMA user_version").fetchone()[0], 3)
             self.assertEqual(migrated.list_messages()[0]["repository"], REPO)
             with self.assertRaisesRegex(StoreError, "repository mismatch"):
                 migrated.bind_repository(OTHER_REPO)

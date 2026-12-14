@@ -145,11 +145,16 @@ class SQLiteStore:
         self.conn.execute("PRAGMA journal_mode = WAL")
         self.conn.execute("PRAGMA synchronous = FULL")
         version = self.conn.execute("PRAGMA user_version").fetchone()[0]
-        if version not in {0, 1, 2}:
+        if version not in {0, 1, 2, 3}:
             self.conn.close()
             raise StoreError(f"unsupported queue schema version {version}")
         try:
             with self._transaction():
+                # Another opener may have migrated while this one waited for
+                # the write lock. Only the locked version can authorize migration.
+                version = self.conn.execute("PRAGMA user_version").fetchone()[0]
+                if version not in {0, 1, 2, 3}:
+                    raise StoreError(f"unsupported queue schema version {version}")
                 self.conn.execute("""
                     CREATE TABLE IF NOT EXISTS messages (
                         message_id TEXT PRIMARY KEY,
@@ -165,6 +170,9 @@ class SQLiteStore:
                         lease_until REAL,
                         last_error TEXT,
                         receipt TEXT,
+                        dispatch_id TEXT,
+                        dispatch_started_at REAL,
+                        reconciliation TEXT,
                         created_at REAL NOT NULL,
                         updated_at REAL NOT NULL
                     )
@@ -179,7 +187,24 @@ class SQLiteStore:
                 # Legacy v1 queues had no repository boundary. Infer it only
                 # when all existing messages agree, otherwise refuse migration.
                 self._check_repository_locked()
-                self.conn.execute("PRAGMA user_version = 2")
+                columns = {row["name"] for row in self.conn.execute("PRAGMA table_info(messages)")}
+                for name, sql_type in (("dispatch_id", "TEXT"), ("dispatch_started_at", "REAL"),
+                                       ("reconciliation", "TEXT")):
+                    if name not in columns:
+                        self.conn.execute(f"ALTER TABLE messages ADD COLUMN {name} {sql_type}")
+                if version < 3:
+                    # Old attempts have no durable pre-send marker. A missing
+                    # receipt cannot prove they had no external side effect.
+                    self.conn.execute("""
+                        UPDATE messages SET state='blocked',
+                            dispatch_id='legacy-' || lower(hex(randomblob(16))),
+                            dispatch_started_at=?, worker_id=NULL, lease_token=NULL, lease_until=NULL,
+                            last_error=substr(COALESCE(last_error || '; ', ''),1,3800) ||
+                                'Legacy delivery outcome unknown; reconcile before retrying'
+                        WHERE state != 'delivered' AND receipt IS NULL AND dispatch_id IS NULL
+                            AND (total_attempts > 0 OR attempts > 0 OR state='leased')
+                    """, (self._now(),))
+                self.conn.execute("PRAGMA user_version = 3")
         except BaseException:
             self.conn.close()
             raise
@@ -286,13 +311,16 @@ class SQLiteStore:
             # cannot make the same poison message retry forever.
             self.conn.execute("""
                 UPDATE messages SET
-                    state = CASE WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
+                    state = CASE WHEN dispatch_id IS NOT NULL THEN 'blocked'
+                        WHEN attempts >= max_attempts THEN 'dead' ELSE 'queued' END,
                     available_at = ?, worker_id = NULL, lease_token = NULL, lease_until = NULL,
-                    last_error = 'lease expired before acknowledgement', updated_at = ?
+                    last_error = CASE WHEN dispatch_id IS NOT NULL
+                        THEN 'Delivery outcome unknown after lease expiry; reconcile before retrying'
+                        ELSE 'lease expired before acknowledgement' END, updated_at = ?
                 WHERE state = 'leased' AND lease_until <= ?
             """, (now, now, now))
             row = self.conn.execute(
-                "SELECT * FROM messages WHERE state = 'queued' AND available_at <= ? ORDER BY created_at, message_id LIMIT 1", (now,)
+                "SELECT * FROM messages WHERE state = 'queued' AND dispatch_id IS NULL AND available_at <= ? ORDER BY created_at, message_id LIMIT 1", (now,)
             ).fetchone()
             if row is None:
                 return None
@@ -320,6 +348,24 @@ class SQLiteStore:
             raise StoreError("lease is absent, expired, or belongs to another claim")
         return row
 
+    def begin_dispatch(self, message_id: str, worker_id: str, *, lease_token: str) -> str:
+        """Fence and commit an attempt before invoking any external bridge.
+
+        The immutable message_id remains the receiver's lookup/idempotency key;
+        dispatch_id identifies this local attempt for compare-and-set recovery.
+        """
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            row = self._owned(message_id, worker_id, lease_token, now)
+            if row["dispatch_id"] is not None or row["receipt"] is not None:
+                raise StoreError("An external dispatch is already recorded; reconcile instead")
+            self.conn.execute(
+                "UPDATE messages SET dispatch_id=?, dispatch_started_at=?, updated_at=? WHERE message_id=?",
+                (lease_token, now, now, message_id),
+            )
+        return lease_token
+
     def ack(self, message_id: str, worker_id: str, receipt: dict[str, Any]) -> None:
         if (type(receipt) is not dict or type(receipt.get("status")) is not str
                 or receipt["status"] not in {"accepted", "completed"}):
@@ -335,7 +381,9 @@ class SQLiteStore:
             """, (encoded, now, message_id))
 
     def fail(self, message_id: str, worker_id: str, error: str, retry_delay: float = 30,
-             max_attempts: int = 3, *, lease_token: str | None = None) -> None:
+             max_attempts: int = 3, *, lease_token: str | None = None, not_sent: bool = False) -> None:
+        if type(not_sent) is not bool:
+            raise StoreError("not_sent must be a boolean")
         error = _text(error, "error", 4_000)
         delay = _duration(retry_delay, "retry_delay", zero_allowed=True)
         if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
@@ -344,24 +392,33 @@ class SQLiteStore:
             self._check_repository_locked()
             now = self._now()
             row = self._owned(message_id, worker_id, lease_token, now)
+            if row["receipt"] is not None or (row["dispatch_id"] is not None and not not_sent):
+                raise StoreError("External dispatch recorded; an unknown outcome cannot be retried")
             state = "dead" if row["attempts"] >= max_attempts else "queued"
             self.conn.execute("""
                 UPDATE messages SET state=?, available_at=?, max_attempts=?, last_error=?,
-                    worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
+                    worker_id=NULL, lease_token=NULL, lease_until=NULL, dispatch_id=NULL,
+                    dispatch_started_at=NULL, updated_at=? WHERE message_id=?
             """, (state, now + delay, max_attempts, error, now, message_id))
 
     def block(self, message_id: str, worker_id: str, reason: str, *, lease_token: str,
-              receipt: dict[str, Any] | None = None) -> None:
+              receipt: dict[str, Any] | None = None, not_sent: bool = False) -> None:
+        if type(not_sent) is not bool:
+            raise StoreError("not_sent must be a boolean")
         encoded = canonical_json(receipt, max_bytes=65_536) if receipt is not None else None
         reason = _text(reason, "reason", 4_000)
         with self._transaction():
             self._check_repository_locked()
             now = self._now()
-            self._owned(message_id, worker_id, lease_token, now)
+            row = self._owned(message_id, worker_id, lease_token, now)
+            if not_sent and (receipt is not None or row["receipt"] is not None):
+                raise StoreError("A recorded acceptance cannot be classified as not sent")
             self.conn.execute("""
-                UPDATE messages SET state='blocked', receipt=?, last_error=?, worker_id=NULL,
+                UPDATE messages SET state='blocked', receipt=COALESCE(receipt,?), last_error=?, worker_id=NULL,
+                    dispatch_id=CASE WHEN ? THEN NULL ELSE dispatch_id END,
+                    dispatch_started_at=CASE WHEN ? THEN NULL ELSE dispatch_started_at END,
                     lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
-            """, (encoded, reason, now, message_id))
+            """, (encoded, reason, not_sent, not_sent, now, message_id))
 
     def requeue(self, message_id: str) -> None:
         """Explicit operator retry after fixing a dead/blocked delivery cause."""
@@ -369,16 +426,70 @@ class SQLiteStore:
         with self._transaction():
             self._check_repository_locked()
             now = self._now()
-            row = self.conn.execute("SELECT state, receipt FROM messages WHERE message_id=?", (message_id,)).fetchone()
+            row = self.conn.execute("SELECT state, receipt, dispatch_id FROM messages WHERE message_id=?", (message_id,)).fetchone()
             if row is None or row["state"] not in {"blocked", "dead"}:
                 raise StoreError("only blocked/dead messages can be explicitly requeued")
             if row["receipt"] is not None:
                 raise StoreError("External acceptance recorded; reconcile the original task instead of retrying")
+            if row["dispatch_id"] is not None:
+                raise StoreError("External dispatch outcome unknown; reconcile the original attempt before retrying")
             self.conn.execute("""
                 UPDATE messages SET state='queued', attempts=0, available_at=?, last_error=NULL,
                     receipt=NULL, worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=?
                 WHERE message_id=?
             """, (now, now, message_id))
+
+    def reconcile(self, message_id: str, dispatch_id: str, *, evidence: str,
+                  receipt: dict[str, Any] | None = None, not_sent: bool = False,
+                  prior_call_ended: bool = False) -> dict[str, Any]:
+        """Record an operator's evidence; never call or automatically retry a bridge.
+
+        A not-sent verdict also attests the original call has ended and no late
+        acceptance or side effect remains possible. The local operator must
+        establish that with the receiver; this method cannot attest a provider.
+        """
+        from .adapters import AcceptedReceiptError, AdapterError, validate_receipt
+
+        _text(message_id, "message_id")
+        _text(dispatch_id, "dispatch_id")
+        evidence = _text(evidence, "evidence", 2_000)
+        if type(not_sent) is not bool or type(prior_call_ended) is not bool:
+            raise StoreError("Reconciliation confirmations must be booleans")
+        if (receipt is not None) == not_sent:
+            raise StoreError("Choose exactly one of an acceptance receipt or confirmed not-sent")
+        if not_sent and not prior_call_ended:
+            raise StoreError("Confirm the original call ended with no possible late acceptance or side effect")
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            row = self.conn.execute("SELECT * FROM messages WHERE message_id=?", (message_id,)).fetchone()
+            if row is None or row["state"] != "blocked" or row["dispatch_id"] != dispatch_id:
+                raise StoreError("Reconciliation requires the current blocked dispatch_id")
+            if row["receipt"] is not None:
+                raise StoreError("External acceptance already recorded; preserve and reconcile that original task")
+            metadata = None
+            state = "blocked"
+            reason = "Confirmed not sent; explicit retry is permitted"
+            if receipt is not None:
+                try:
+                    metadata = validate_receipt(json.loads(row["body"]), receipt)
+                    state, reason = "delivered", None
+                except AcceptedReceiptError as exc:
+                    metadata, reason = exc.receipt, str(exc)
+                except AdapterError as exc:
+                    raise StoreError(str(exc)) from exc
+            decision = canonical_json({"dispatch_id": dispatch_id, "evidence": evidence,
+                                       "outcome": "not_sent" if not_sent else "acceptance_recorded",
+                                       "prior_call_ended": prior_call_ended, "recorded_at": now})
+            encoded = canonical_json(metadata, max_bytes=65_536) if metadata is not None else None
+            self.conn.execute("""
+                UPDATE messages SET state=?, receipt=?, last_error=?, reconciliation=?,
+                    dispatch_id=CASE WHEN ? THEN NULL ELSE dispatch_id END,
+                    dispatch_started_at=CASE WHEN ? THEN NULL ELSE dispatch_started_at END,
+                    updated_at=? WHERE message_id=?
+            """, (state, encoded, reason, decision, not_sent, not_sent, now, message_id))
+        return {"message_id": message_id, "dispatch_id": dispatch_id, "state": state,
+                "receipt": metadata, "task_completed": False}
 
     def list_messages(self) -> list[dict[str, Any]]:
         summaries = []
@@ -386,10 +497,14 @@ class SQLiteStore:
             self._check_repository_locked()
             for row in self.conn.execute("SELECT * FROM messages ORDER BY created_at, message_id"):
                 message = json.loads(row["body"])
+                reconciliation = json.loads(row["reconciliation"]) if row["reconciliation"] else None
                 summaries.append({
                     **{key: message[key] for key in ("message_id", "repository", "kind", "source_role", "target_role", "correlation_id")},
-                    **{key: row[key] for key in ("state", "attempts", "total_attempts", "available_at", "worker_id", "lease_until", "last_error", "created_at", "updated_at")},
+                    **{key: row[key] for key in ("state", "attempts", "total_attempts", "available_at", "worker_id", "lease_until", "last_error", "created_at", "updated_at", "dispatch_id", "dispatch_started_at")},
                     "receipt": json.loads(row["receipt"]) if row["receipt"] else None,
+                    "reconciliation": reconciliation,
+                    "reconciliation_current": bool(reconciliation and row["dispatch_id"] is not None
+                                                    and reconciliation["dispatch_id"] == row["dispatch_id"]),
                 })
         return summaries
 

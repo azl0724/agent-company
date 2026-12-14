@@ -42,8 +42,17 @@ def parser():
     q.add_argument("--file", "--event-file", dest="file", required=True)
     q.add_argument("--delivery-id", required=True)
     q = command("status", "Show durable message delivery state", db=True)
-    q = command("retry", "Requeue a blocked/dead delivery without a recorded acceptance", db=True)
+    q = command("retry", "Requeue a blocked/dead delivery with no unresolved external dispatch", db=True)
     q.add_argument("--message-id", required=True)
+    q = command("reconcile", "Record evidence for an unknown delivery; never dispatch", db=True)
+    q.add_argument("--message-id", required=True)
+    q.add_argument("--dispatch-id", required=True)
+    q.add_argument("--evidence", required=True, help="Reference to receiver/operator reconciliation evidence")
+    outcome = q.add_mutually_exclusive_group(required=True)
+    outcome.add_argument("--receipt", help="Recovered receiver JSON receipt")
+    outcome.add_argument("--not-sent", action="store_true", help="Confirmed no external acceptance or side effect")
+    q.add_argument("--prior-call-ended", action="store_true",
+                   help="Attest no running old call or late acceptance remains; required with --not-sent")
     q = command("work", "Deliver queued envelopes to configured local/HTTP bridges", db=True)
     q.add_argument("--execute", action="store_true", help="Actually invoke configured bridges")
     q.add_argument("--loop", action="store_true", help="Stay running; requires --execute")
@@ -141,6 +150,12 @@ def main(argv=None):
             store.requeue(args.message_id)
             emit({"message_id": args.message_id, "state": "queued"})
             return 0
+        if args.command == "reconcile":
+            result = store.reconcile(args.message_id, args.dispatch_id, evidence=args.evidence,
+                                     receipt=read_json(args.receipt) if args.receipt else None,
+                                     not_sent=args.not_sent, prior_call_ended=args.prior_call_ended)
+            emit(result)
+            return 3 if result["state"] == "blocked" and not args.not_sent else 0
         if args.command == "work":
             if args.loop and not args.execute:
                 raise ConfigError("--loop requires --execute")

@@ -104,7 +104,7 @@ python3 -m agent_company doctor --config company.local.json
 
 若执行派工回执的 `message_id` 匹配、状态为 `accepted` 或 `completed` 且有有效 `external_id`，但模型或推理配置缺失或不符，worker 会将投递标为 `blocked` 并记录 `profile mismatch`。用 `status` 查看首次受理的消息 ID、状态、外部引用及符合长度限制的配置字符串。此时不会自动重发，`retry` 也会拒绝重排。先用原外部引用核对执行状态和副作用，确需继续时再沿原线程建立符合现行配置的关联交接。原回执不能证明配置合格或任务完成。
 
-命令桥和 HTTP 桥仍限制原始响应最多 1 MiB。响应成功解码为单个 JSON 对象，且上述三项受理凭证可核对并安全保存时，即使其余字段违反回执 JSON 约束（例如附加整数超出有符号 64 位范围或单个字符串超过 65,536 字符），也会保留这三项凭证并进入 `blocked` 等待对账，禁止自动重发和显式 `retry`。原始响应超限、无法解码或受理凭证无效时，仍按投递失败处理，不能据此推断外部是否已执行。
+命令桥和 HTTP 桥仍限制原始响应最多 1 MiB。响应成功解码为单个 JSON 对象，且上述三项受理凭证可核对并安全保存时，即使其余字段违反回执 JSON 约束（例如附加整数超出有符号 64 位范围或单个字符串超过 65,536 字符），也会保留这三项凭证并进入 `blocked` 等待对账，禁止自动重发和显式 `retry`。桥接进程已经开始后，原始响应超限、无法解码或受理凭证无效均为**送达未知**，进入 `blocked` 并保留派发标识；不能推断外部未执行。即使桥接超时、非零退出或 stderr 超限，只要 stdout 完整、未超限且可解码出可核对的受理凭证，仍保存筛选后的首回执并保持 `blocked`，不把异常退出转为成功。stdout 自身超限时不把截断前缀认作完整回执。
 
 适配脚本还应保持以下语义：
 
@@ -172,7 +172,7 @@ Webhook 路径还需要 `X-GitHub-Event` 和 `X-GitHub-Delivery`。Webhook 和 C
 python3 -m agent_company work --config company.local.json --execute --loop
 ```
 
-如自定义数据库路径，`serve`、`work`、`status` 和 `retry` 都传入相同的 `--db`。入口只入队，worker 才调用外部适配器。
+如自定义数据库路径，`serve`、`work`、`status`、`retry` 和 `reconcile` 都传入相同的 `--db`。入口只入队，worker 才调用外部适配器。
 
 未配置适配器会让消息进入 `blocked`。配置修好后，按 `status` 中的实际消息 ID 恢复：
 
@@ -182,7 +182,38 @@ python3 -m agent_company retry --config company.local.json --message-id example:
 python3 -m agent_company work --config company.local.json --execute
 ```
 
-示例 ID 仅适用于 README 中加入的示例任务；真实事件使用其实际 ID。一般投递故障会按 worker 策略重试，最终失败或被阻塞的投递需在解除原因后显式恢复。
+示例 ID 仅适用于 README 中加入的示例任务；真实事件使用其实际 ID。只有能证明尚未启动桥接的本地前置失败才可重试。未配置、缺凭据或 `Popen` 未能创建进程时，可在修复配置后使用 `retry`；其他明确未发送的前置错误按 worker 原有次数和退避规则重试。进程启动后发生的超时、HTTP 断连、非零退出、超限或无效响应都不能自动或直接显式重派。HTTP helper 的错误退出码也不能证明未发出请求。
+
+### 送达未知的恢复与对账
+
+worker 在调用适配器之前，用独立 SQLite 事务保存 `dispatch_id` 和 `dispatch_started_at`；事务失败时不会调用桥接。`message_id` 仍是完整消息中的接收方查询键，也是 HTTP 的 `Idempotency-Key`；`dispatch_id` 是本次本地租约对应的派发标识，用于对账时防止旧结论解锁新尝试。请求头存在不代表提供方已实现去重。
+
+没有派发标记的租约过期可恢复排队；已有标记的租约过期只能转为 `blocked`。因此在外部副作用之后、SQLite 回执落盘之前中断，也不会重新调用桥接。`status` 展示原消息、派发标识和保留的回执；`retry` 拒绝仍有派发标记或受理回执的记录。`reconciliation` 是最近一次操作者对账记录，包含其对应的 `dispatch_id`。新尝试保留这份历史，但 `reconciliation_current=false`；不能将旧结论当作本次派发结果。
+
+先沿原连接按 `message_id`、原任务/线程引用和运行记录核对接收方，不创建重复任务。有两种恢复路径，二者都只写本地记录，不调用桥接：
+
+```bash
+# 找到原接收方回执后，导入该回执及其可追踪证据引用。
+python3 -m agent_company reconcile --config company.local.json \
+  --message-id MESSAGE_ID --dispatch-id DISPATCH_ID \
+  --evidence RECEIVER_RECORD_REFERENCE --receipt recovered-receipt.json
+
+# 只有确认旧调用已经结束、没有受理/副作用且不会迟到送达，才允许解除重试保护。
+python3 -m agent_company reconcile --config company.local.json \
+  --message-id MESSAGE_ID --dispatch-id DISPATCH_ID \
+  --evidence VERIFIED_NO_EFFECT_REFERENCE --not-sent --prior-call-ended
+python3 -m agent_company retry --config company.local.json --message-id MESSAGE_ID
+```
+
+`reconcile` 只接受当前 `blocked` 的准确派发标识和非空证据引用。追回的回执仍经原 `validate_receipt` 核对消息、受理标识和执行配置；合格回执只证明交接送达，模型/附加字段不合格但可核的首回执保留为 `blocked`。已有首受理回执不允许被替换或改判为未发送。`--not-sent` 还要求 `--prior-call-ended`，只解除标记，后续重试须显式执行；单纯超时、查不到 run、pending 或没有返回结果都不足以作出该裁定。
+
+这些证据及确认来自**受信部署操作者**，CLI 不会自动认证提供方，也不会证明操作者的裁定为真。确实无法排除原调用仍在运行、迟到请求或未记录的副作用时，保持待对账。这里提供的是 **at-most-safe-retry**：只允许有依据的安全重试，不承诺外部 exactly-once 执行。外部原任务执行状态、结果回收和产品验收仍由原 Dots/Codex/Muse 链负责。
+
+### 队列版本升级
+
+本变更将 SQLite schema 升为 v3。**先停止使用此数据库的所有旧 worker 和入口进程，核对并处置其在途桥接，再备份数据库后升级；禁止旧进程与新版本混用。** 已打开数据库的旧进程不会自动遵守新派发标记；升级后也不可用旧版本继续写入。
+
+v1/v2 中曾尝试过、未交付且没有回执的记录无法证明没有副作用，迁移时保守转为 `blocked` 并生成 `legacy-` 派发标识，沿同一对账流程处理。原消息正文、digest 与已有 receipt 保持不变；从未尝试的新消息继续正常工作。迁移标记的时间是隔离登记时间，不冒充历史实际发送时间。此隔离可能包括历史未配置失败，操作者核实未发送后仍可恢复；不能为避免隔离而删除状态库或重建消息 ID。
 
 ### 从旧路由升级
 

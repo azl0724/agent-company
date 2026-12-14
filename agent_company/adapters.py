@@ -23,8 +23,20 @@ class AdapterError(RuntimeError):
     pass
 
 
-class AdapterUnavailable(AdapterError):
+class AdapterNotSent(AdapterError):
+    """A local failure proves that no bridge process was started."""
+
+
+class AdapterUnavailable(AdapterNotSent):
     pass
+
+
+class DeliveryUncertain(AdapterError):
+    """A started bridge failed; stdout may still contain a receiver receipt."""
+
+    def __init__(self, reason: str, decoded_receipt: dict | None):
+        super().__init__(reason)
+        self.decoded_receipt = decoded_receipt
 
 
 class AcceptedReceiptError(AdapterError):
@@ -103,6 +115,16 @@ def _terminate(process: subprocess.Popen) -> None:
         pass
 
 
+def _uncertain(reason: str, raw: bytes | None) -> DeliveryUncertain:
+    if raw is None:
+        return DeliveryUncertain(reason, None)
+    try:
+        receipt = _decode(raw)
+    except AdapterError:
+        receipt = None
+    return DeliveryUncertain(reason, receipt)
+
+
 def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env: dict) -> dict:
     try:
         process = subprocess.Popen(
@@ -115,6 +137,7 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
         raise AdapterUnavailable("Configured bridge executable is not available") from exc
     output = bytearray()
     exceeded = threading.Event()
+    stdout_exceeded = threading.Event()
 
     def drain(stream, retain=False):
         size = 0
@@ -125,6 +148,8 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
             size += len(chunk)
             if size > MAX_JSON_BYTES:
                 exceeded.set()
+                if retain:
+                    stdout_exceeded.set()
                 _terminate(process)
                 break
             if retain:
@@ -150,12 +175,13 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
 
     writer = threading.Thread(target=feed, daemon=True)
     writer.start()
+    timed_out = False
     try:
         process.wait(timeout=timeout)
-    except subprocess.TimeoutExpired as exc:
+    except subprocess.TimeoutExpired:
         _terminate(process)
         process.wait()
-        raise AdapterError("Configured bridge exceeded its delivery timeout") from exc
+        timed_out = True
     finally:
         # Also stop any children retaining the pipes after their parent exits.
         for reader in readers:
@@ -167,10 +193,15 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
         writer.join(timeout=1)
         for stream in (process.stdout, process.stderr):
             stream.close()
+    # An oversized stdout prefix is not a complete bounded receipt. A stderr
+    # overflow, however, must not discard a separate complete stdout receipt.
+    receipt_bytes = None if stdout_exceeded.is_set() else bytes(output)
+    if timed_out:
+        raise _uncertain("Configured bridge exceeded its delivery timeout", receipt_bytes)
     if exceeded.is_set():
-        raise AdapterError("Configured bridge exceeded its output limit")
+        raise _uncertain("Configured bridge exceeded its output limit", receipt_bytes)
     if process.returncode:
-        raise AdapterError(f"Configured bridge exited unsuccessfully ({process.returncode})")
+        raise _uncertain(f"Configured bridge exited unsuccessfully ({process.returncode})", bytes(output))
     return _decode(bytes(output))
 
 
@@ -180,7 +211,7 @@ def _command(adapter: dict, message: dict, base_dir: Path) -> dict:
         cwd = base_dir / cwd
     names = _BASE_ENV | set(adapter.get("env_allowlist", []))
     if any(not credential_allowed(message["target_role"], name) for name in names):
-        raise AdapterError("Bridge environment includes another role's ingress credential")
+        raise AdapterNotSent("Bridge environment includes another role's ingress credential")
     env = {name: value for name, value in os.environ.items() if name in names}
     encoded = (json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8")
     return _run_process(adapter["argv"], cwd, adapter.get("timeout_seconds", 60), encoded, env)
@@ -193,7 +224,7 @@ def _http(adapter: dict, message: dict) -> dict:
     token_var = adapter.get("bearer_env")
     if token_var:
         if not credential_allowed(message["target_role"], token_var):
-            raise AdapterError("HTTP bridge cannot receive another role's ingress credential or the webhook secret")
+            raise AdapterNotSent("HTTP bridge cannot receive another role's ingress credential or the webhook secret")
         token = os.environ.get(token_var)
         if not token:
             raise AdapterUnavailable("Configured bridge credential is missing from the environment")
@@ -209,14 +240,26 @@ def deliver(message: dict, adapter: dict, base_dir: str | Path = ".") -> dict:
     try:
         message = validate_message(message)
     except ProtocolError as exc:
-        raise AdapterError(str(exc)) from exc
+        raise AdapterNotSent(str(exc)) from exc
     kind = adapter.get("kind", "unconfigured")
     if kind == "unconfigured":
         raise AdapterUnavailable(f"No bridge configured for role {message['target_role']}")
-    if kind == "command":
-        result = _command(adapter, message, Path(base_dir).resolve())
-    elif kind == "http":
-        result = _http(adapter, message)
-    else:
-        raise AdapterUnavailable("Unsupported bridge kind")
+    try:
+        if kind == "command":
+            result = _command(adapter, message, Path(base_dir).resolve())
+        elif kind == "http":
+            result = _http(adapter, message)
+        else:
+            raise AdapterUnavailable("Unsupported bridge kind")
+    except DeliveryUncertain as exc:
+        if exc.decoded_receipt is not None:
+            try:
+                receipt = validate_receipt(message, exc.decoded_receipt)
+            except AcceptedReceiptError:
+                raise
+            except AdapterError:
+                pass
+            else:
+                raise AcceptedReceiptError(receipt, str(exc)) from exc
+        raise
     return validate_receipt(message, result)
