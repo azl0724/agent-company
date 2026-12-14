@@ -222,7 +222,7 @@ class ModelPolicyTests(unittest.TestCase):
                 with self.subTest(index=index), SQLiteStore(":memory:") as store:
                     (Path(tmp) / "receipt").write_text(body)
                     store.put(request)
-                    self.assertEqual(work_once(store, config, execute=True)["state"], "delivery_failed")
+                    self.assertEqual(work_once(store, config, execute=True)["state"], "blocked")
                     row, = store.list_messages()
                     self.assertIsNone(row["receipt"])
 

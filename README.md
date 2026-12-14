@@ -99,7 +99,7 @@ python3 -m agent_company work --config company.local.json --execute
 python3 -m agent_company status --config company.local.json
 ```
 
-`retry` 用于没有受理回执且已阻塞或进入最终失败状态的投递。已受理但模型配置不符的任务须先按[接入说明](docs/integrations.md)核对原外部引用。如果尚未执行前面的阻塞示例，队列中的任务仍待处理，可直接运行 worker。`delivered` 表示桥接收到消息，不表示产品任务已完成。完整参数可查看 `python3 -m agent_company --help`。
+`retry` 用于没有受理回执、没有未对账派发标记且已阻塞或进入最终失败状态的投递。外部调用后的超时、失响应或非零退出保持 `blocked`，先用原消息/任务引用对账，再按[恢复说明](docs/integrations.md#送达未知的恢复与对账)导入回执或确认未发送；不能直接重派。已受理但模型配置不符的任务同样须核对原外部引用。如果尚未执行前面的阻塞示例，队列中的任务仍待处理，可直接运行 worker。`delivered` 表示桥接收到消息，不表示产品任务已完成。完整参数可查看 `python3 -m agent_company --help`。升级旧队列前须先停止旧进程，具体见[队列版本升级](docs/integrations.md#队列版本升级)。
 
 ## GitHub 任务入口
 

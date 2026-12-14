@@ -203,7 +203,7 @@ class AdapterTests(unittest.TestCase):
                 config = load_config(ROOT / "company.json")
                 config["adapters"]["codex"] = {"kind": "command", "argv": [sys.executable, "-c",
                     "import json,sys; m=json.load(sys.stdin); print(json.dumps({'message_id':m['message_id'],'status':[],'external_id':'bad'}))"]}
-                self.assertEqual(work_once(store, config, execute=True)["state"], "delivery_failed")
+                self.assertEqual(work_once(store, config, execute=True)["state"], "blocked")
                 config["adapters"]["codex"] = {"kind": "command", "argv": [sys.executable, str(ROOT / "examples/bridge_receipt.py")]}
                 result = work_once(store, config, execute=True)
                 self.assertEqual(result["message_id"], second["message_id"])
