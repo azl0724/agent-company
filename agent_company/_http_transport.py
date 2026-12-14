@@ -12,6 +12,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 MAX_BYTES = 1_048_576
+MAX_TRAILER_LINE = 65_536
+MAX_TRAILER_FIELDS = 100
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -19,8 +21,24 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def complete_trailer(stream):
+    """Require the final CRLF; EOF alone does not complete chunked framing."""
+    for _ in range(MAX_TRAILER_FIELDS + 1):
+        line = stream.readline(MAX_TRAILER_LINE + 1)
+        if len(line) > MAX_TRAILER_LINE or not line.endswith(b"\r\n"):
+            raise HTTPException("Incomplete or oversized chunk trailer")
+        if line == b"\r\n":
+            return
+    raise HTTPException("Too many chunk trailer fields")
+
+
 def complete_body(response):
     """Read a bounded, complete HTTP message before releasing any body bytes."""
+    # HTTPError wraps the same HTTPResponse. Its default trailer reader accepts
+    # EOF before the terminating empty line; override only that per-response hook.
+    framed = response.fp if isinstance(response, HTTPError) else response
+    if framed.chunked:
+        framed._read_and_discard_trailer = lambda: complete_trailer(framed.fp)
     declared = response.headers.get("Content-Length")
     expected = None
     if declared is not None:

@@ -132,6 +132,12 @@ def receiver(body, *, status=200, length_delta=0, chunked=None):
                 wire = f"{len(body):x}\r\n".encode() + body + b"\r\n"
                 if chunked == "complete":
                     wire += b"0\r\n\r\n"
+                elif chunked == "missing-trailer-end":
+                    wire += b"0\r\n"
+                elif chunked == "unterminated-trailer":
+                    wire += b"0\r\nX-Trace: synthetic\r\n"
+                elif chunked == "complete-trailer":
+                    wire += b"0\r\nX-Trace: synthetic\r\n\r\n"
             self.end_headers()
             self.wfile.write(wire)
             self.wfile.flush()
@@ -199,6 +205,19 @@ class HTTPCompletionTests(unittest.TestCase):
 
     def test_missing_chunk_terminator_rejects_parseable_json(self):
         self.check_response(json.dumps(receipt()).encode(), chunked="missing-terminator")
+
+    def test_trailer_section_requires_final_empty_line(self):
+        for status in (200, 503):
+            for ending in ("missing-trailer-end", "unterminated-trailer"):
+                with self.subTest(status=status, ending=ending):
+                    self.check_response(json.dumps(receipt()).encode(), status=status, chunked=ending)
+
+    def test_complete_trailer_section_keeps_status_semantics(self):
+        for status in (200, 503):
+            with self.subTest(status=status):
+                self.check_response(json.dumps(receipt()).encode(), status=status,
+                                    chunked="complete-trailer", expected_receipt=receipt(),
+                                    expected_exit=0 if status == 200 else 3)
 
     def test_complete_503_receipt_is_retained_but_not_success(self):
         body = json.dumps({**receipt(), "provider_debug": "DO_NOT_PRINT_PROVIDER_BODY"}).encode()
