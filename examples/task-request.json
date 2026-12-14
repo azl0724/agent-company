@@ -8,6 +8,9 @@
   "target_role": "dots",
   "payload": {
     "requested_role": "codex",
+    "model": "gpt-6.3-astra",
+    "reasoning_mode": "standard",
+    "reasoning_effort": "medium",
     "objective": "Example only: Muse relays the CTO-approved Issue to dots for Codex implementation",
     "acceptance_criteria": ["Changes have tests", "Independent review applies to the current head commit"],
     "example": true

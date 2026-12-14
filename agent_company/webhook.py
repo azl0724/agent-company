@@ -109,8 +109,13 @@ def create_server(config: dict, db_path: str, webhook_secret: str, *,
                 messages = [validate_message(message, repository=config["repository"]) for message in messages]
                 store = SQLiteStore(db_path, repository=config["repository"])
                 try:
-                    put = store.put_github_event if self.path == "/webhooks/github" else store.put
-                    added = sum(put(message) for message in messages)
+                    if self.path == "/webhooks/github":
+                        added, conflicts = store.put_github_batch(messages)
+                        if conflicts:
+                            return self.reply(400, {"error": "DuplicateMessageConflict", "conflicts": conflicts,
+                                                    "added": added, "models_invoked": False})
+                    else:
+                        added = int(store.put(messages[0]))
                 finally:
                     store.close()
                 return self.reply(202, {"status": "queued", "added": added,

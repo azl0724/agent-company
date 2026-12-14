@@ -11,6 +11,7 @@ import sys
 import time
 
 from .config import ConfigError, ROLES, load_config, read_json
+from .model_policy import configured_profile
 from .protocol import DELIVERY_TARGET_ROLES, ProtocolError, validate_message, validate_review
 from .store import SQLiteStore, StoreError
 
@@ -31,7 +32,7 @@ def parser():
             child.add_argument("--db", default=".state/company.sqlite3")
         return child
 
-    command("validate", "Validate policy and fixed review model; no model invocation")
+    command("validate", "Validate review and development model profiles; no model invocation")
     command("doctor", "Report local bridge configuration; no network probes")
     command("demo", "Exercise synthetic handoffs offline; no external agents")
     q = command("enqueue", "Add a trusted operator-created envelope", db=True)
@@ -41,7 +42,7 @@ def parser():
     q.add_argument("--file", "--event-file", dest="file", required=True)
     q.add_argument("--delivery-id", required=True)
     q = command("status", "Show durable message delivery state", db=True)
-    q = command("retry", "Requeue a blocked/dead delivery after fixing its bridge", db=True)
+    q = command("retry", "Requeue a blocked/dead delivery without a recorded acceptance", db=True)
     q.add_argument("--message-id", required=True)
     q = command("work", "Deliver queued envelopes to configured local/HTTP bridges", db=True)
     q.add_argument("--execute", action="store_true", help="Actually invoke configured bridges")
@@ -64,8 +65,8 @@ def main(argv=None):
         base_dir = Path(args.config).resolve().parent
         if args.command == "validate":
             emit({"valid": True, "repository": config["repository"],
-                  "review_model": config["review_model"],
-                  "review_reasoning_effort": config["review_reasoning_effort"],
+                  "review_profile": configured_profile(config, "astra_review"),
+                  "codex_profile": configured_profile(config, "codex"),
                   "model_connections_verified": False})
             return 0
         if args.command == "doctor":
@@ -94,7 +95,7 @@ def main(argv=None):
             validate_review(message, args.head_sha, repository=config["repository"])
             emit({"contract_valid": True, "outcome": message["payload"]["outcome"],
                   "reviewed_sha": args.head_sha, "merged": False,
-                  "note": "Checks a trusted bridge's reported model/effort and commit; does not independently attest provider identity"})
+                  "note": "Checks a trusted bridge's reported model/mode/effort and commit; does not independently attest provider identity"})
             return 0
         if args.command == "serve":
             from .webhook import create_server
@@ -126,9 +127,12 @@ def main(argv=None):
             except GitHubAPIError as exc:
                 raise ConfigError("GitHub metadata could not be verified; retry ingestion later") from exc
             messages = [validate_message(msg, repository=config["repository"]) for msg in messages]
-            emit({"queued": sum(store.put_github_event(msg) for msg in messages), "matched": len(messages),
-                  "models_invoked": False})
-            return 0
+            queued, conflicts = store.put_github_batch(messages)
+            result = {"queued": queued, "matched": len(messages), "models_invoked": False}
+            if conflicts:
+                result.update(error="DuplicateMessageConflict", conflicts=conflicts)
+            emit(result)
+            return 2 if conflicts else 0
         if args.command == "status":
             emit({"repository": config["repository"], "messages": store.list_messages(),
                   "note": "delivered means acknowledged handoff, not finished product work"})

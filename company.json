@@ -2,8 +2,11 @@
   "schema_version": 1,
   "repository": "azl0724/agent-company",
   "trusted_github_actors": ["azl0724"],
-  "review_model": "gpt-6.2-astra",
-  "review_reasoning_effort": "max",
+  "review_model": "gpt-6.3-astra",
+  "review_reasoning_mode": "persistent",
+  "codex_model": "gpt-6.3-astra",
+  "codex_reasoning_mode": "standard",
+  "codex_reasoning_effort": "medium",
   "max_active_implementation_tasks": 3,
   "adapters": {
     "ceo": {"kind": "unconfigured"},

@@ -26,9 +26,9 @@
 | CTO | [CTO 提示词](docs/prompts.md#cto从目标到任务)、关联需求与设计 | 与 CEO 澄清目标；任务说明交 Muse；根据 Muse 汇总安排验收和解释结果 |
 | Muse | [Muse 提示词](docs/prompts.md#musegithub-管理监听与通知)、[GitHub 入口](README.md#github-任务入口)、接入说明 | 接收 GitHub 事件、CTO 输入和 dots 回传；管理 Issue / PR，通知 dots，汇总给 CTO |
 | dots | [dots 提示词](docs/prompts.md#dots任务传递与线程安排)、接入说明的模型与回执要求 | 接收 Muse 通知；分发到 Astra 或 Codex；结果和阻塞返回 Muse |
-| Codex | [Codex 提示词](docs/prompts.md#codex总工程师)、[贡献指南](CONTRIBUTING.md)、相关代码和测试 | 接收 dots 开发任务；有限子任务交 DeepSeek；交付、待审信息与阻塞返回 dots |
+| Codex | [Codex 提示词](docs/prompts.md#codex总工程师)、[贡献指南](CONTRIBUTING.md)、相关代码和测试 | 接收 dots 开发任务；按[现行模型配置](docs/roles.md#现行模型配置)核对实际运行；有限子任务交 DeepSeek；交付、待审信息与阻塞返回 dots |
 | DeepSeek | [DeepSeek 提示词](docs/prompts.md#deepseekcli-工程副手)、Codex 指定的代码和测试 | 只接 Codex 的有限子任务；补丁、验证和跨范围问题交回 Codex |
-| Astra | [架构审查](docs/prompts.md#astra架构设计审查)或[代码审查](docs/prompts.md#astra代码审查与复审)提示词、固定提交的设计 / diff | 接收 dots 的独立审查任务；发现、结论和阻塞返回 dots；实际配置须为 `gpt-6.2-astra / max` |
+| Astra | [架构审查](docs/prompts.md#astra架构设计审查)或[代码审查](docs/prompts.md#astra代码审查与复审)提示词、固定提交的设计 / diff | 接收 dots 的独立审查任务；发现、结论和阻塞返回 dots；实际配置按[现行模型配置](docs/roles.md#现行模型配置)核对 |
 
 CEO 是治理角色，与 CTO 的讨论不进入自动投递路由。合并由已有授权的独立集成角色决定并按实际权限执行；GitHub 操作账号、模型名称和独立身份分别核对。
 
@@ -60,6 +60,6 @@ CEO 是治理角色，与 CTO 的讨论不进入自动投递路由。合并由�
 开工判断：可以执行什么；尚缺什么；阻塞由谁接续：
 ```
 
-接收方核对角色、任务、版本、下一跳和实际能力后再派发。缺连接时可以继续上下文恢复、记录准备和无依赖工作，但不能报告模型已开始；缺任务范围或版本时不能自行猜测实施。审查线程另外记录实际模型、推理等级及其可核对出处。
+接收方核对角色、任务、版本、下一跳和实际能力后再派发。缺连接时可以继续上下文恢复、记录准备和无依赖工作，但不能报告模型已开始；缺任务范围或版本时不能自行猜测实施。开发与审查线程另外记录实际模型、推理模式及其可核对出处，固定模式记录推理等级。
 
 若当前任务就是认知测试，按[测试方法](docs/cognitive-tests.md)说明测试身份和证据范围；角色代演答对，不代表对应外部产品已经运行。

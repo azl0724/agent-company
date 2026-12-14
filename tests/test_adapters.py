@@ -13,6 +13,7 @@ from unittest.mock import patch
 
 from agent_company.adapters import AdapterError, AdapterUnavailable, deliver, validate_receipt
 from agent_company.config import ConfigError, load_config, validate_config
+from agent_company.model_policy import profile_for
 from agent_company.store import SQLiteStore
 from agent_company.worker import work_once
 
@@ -22,13 +23,16 @@ ROOT = Path(__file__).resolve().parents[1]
 def task():
     return {"schema_version": 1, "message_id": "test:bridge:1", "repository": "azl0724/agent-company",
             "correlation_id": "test:issue:1", "kind": "task.request", "source_role": "dots",
-            "target_role": "codex", "payload": {"objective": "literal $(touch should-not-exist); test"}}
+            "target_role": "codex", "payload": {"objective": "literal $(touch should-not-exist); test", **profile_for("codex")}}
 
 
 class AdapterTests(unittest.TestCase):
-    def test_policy_pins_model_and_effort(self):
+    def test_policy_pins_each_role_and_separates_mode_from_effort(self):
         config = load_config(ROOT / "company.json")
-        for key, value in [("review_model", "another-model"), ("review_reasoning_effort", "high")]:
+        for key, value in [("review_model", "gpt-6.2-astra"), ("review_reasoning_mode", "standard"),
+                           ("review_reasoning_effort", "max"), ("review_reasoning_effort", "persistent"),
+                           ("codex_model", "gpt-6.2-astra"), ("codex_reasoning_mode", "persistent"),
+                           ("codex_reasoning_effort", "high")]:
             changed = copy.deepcopy(config)
             changed[key] = value
             with self.assertRaises(ConfigError):
@@ -58,7 +62,7 @@ class AdapterTests(unittest.TestCase):
         validate_config(config)
 
     def test_command_receives_json_stdin_and_cannot_interpolate_payload(self):
-        code = "import json,sys; m=json.load(sys.stdin); print(json.dumps({'message_id':m['message_id'],'status':'accepted','external_id':m['payload']['objective']}))"
+        code = "import json,sys; m=json.load(sys.stdin); print(json.dumps({'message_id':m['message_id'],'status':'accepted','external_id':m['payload']['objective'],**m['payload']}))"
         with tempfile.TemporaryDirectory() as tmp:
             receipt = deliver(task(), {"kind": "command", "argv": [sys.executable, "-c", code]}, tmp)
             self.assertEqual(receipt["external_id"], task()["payload"]["objective"])
@@ -100,7 +104,7 @@ class AdapterTests(unittest.TestCase):
         code = ("import json,os,sys; m=json.load(sys.stdin); "
                 "print(json.dumps({'message_id':m['message_id'],'status':'accepted',"
                 "'external_id':json.dumps({k:os.environ.get(k) for k in "
-                "['AGENT_COMPANY_INGEST_TOKEN_CODEX','AGENT_COMPANY_INGEST_TOKEN_CTO','AGENT_COMPANY_WEBHOOK_SECRET','UNRELATED_SECRET']})}))")
+                "['AGENT_COMPANY_INGEST_TOKEN_CODEX','AGENT_COMPANY_INGEST_TOKEN_CTO','AGENT_COMPANY_WEBHOOK_SECRET','UNRELATED_SECRET']}),**m['payload']}))")
         environment = {"AGENT_COMPANY_INGEST_TOKEN_CODEX": "own-test-secret",
                        "AGENT_COMPANY_INGEST_TOKEN_CTO": "other-test-secret",
                        "AGENT_COMPANY_WEBHOOK_SECRET": "webhook-test-secret", "UNRELATED_SECRET": "private-test"}
@@ -164,7 +168,7 @@ class AdapterTests(unittest.TestCase):
                     self.end_headers()
                     return
                 body = json.dumps({"message_id": message["message_id"], "status": "accepted",
-                                   "external_id": "http-test"}).encode()
+                                   "external_id": "http-test", **profile_for("codex")}).encode()
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -246,12 +250,13 @@ class AdapterTests(unittest.TestCase):
 
     def test_astra_cannot_silently_downgrade(self):
         message = task()
-        message["target_role"] = "astra_review"
+        message.update(kind="review.request", target_role="astra_review",
+                       payload={"head_sha": "a" * 40, "review_type": "code", **profile_for("astra_review")})
         receipt = {"message_id": message["message_id"], "status": "accepted", "external_id": "thread-1",
-                   "model": "gpt-6.2-astra", "reasoning_effort": "high"}
+                   **profile_for("astra_review"), "reasoning_effort": "max"}
         with self.assertRaises(AdapterError):
             validate_receipt(message, receipt)
-        receipt["reasoning_effort"] = "max"
+        del receipt["reasoning_effort"]
         self.assertEqual(validate_receipt(message, receipt)["status"], "accepted")
 
     def test_dry_run_does_not_claim_and_unconfigured_blocks(self):

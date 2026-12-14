@@ -13,9 +13,9 @@ from datetime import datetime
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from .model_policy import ModelPolicyError, require_profile
+
 SCHEMA_VERSION = 1
-REVIEW_MODEL = "gpt-6.2-astra"
-REVIEW_REASONING_EFFORT = "max"
 MAX_MESSAGE_BYTES = 262_144
 MAX_STRING_LENGTH = 65_536
 MAX_DEPTH = 12
@@ -212,9 +212,13 @@ def validate_message(message: dict[str, Any], repository: str | None = None) -> 
                 raise ProtocolError(f"task.request requested_role must be {expected} for this route")
         if kind == "review.request" and requested != "astra_review":
             raise ProtocolError("review.request requested_role must be astra_review")
-    if kind in {"review.request", "review.result"}:
-        if payload.get("model") != REVIEW_MODEL or payload.get("reasoning_effort") != REVIEW_REASONING_EFFORT:
-            raise ProtocolError("reviews require gpt-6.2-astra with max reasoning_effort; no fallback is allowed")
+    try:
+        if kind in {"review.request", "review.result"}:
+            require_profile(payload, "astra_review")
+        elif kind == "task.request" and target != "deepseek":
+            require_profile(payload, "codex")
+    except ModelPolicyError as exc:
+        raise ProtocolError(str(exc)) from exc
     if kind == "review.request":
         _sha(payload.get("head_sha"), "payload.head_sha")
         if type(payload.get("review_type")) is not str or payload["review_type"] not in {"architecture", "code"}:

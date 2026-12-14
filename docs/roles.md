@@ -6,6 +6,21 @@ CEO 保持单一沟通入口，与 CTO 助手讨论产品、目标和问题。�
 
 责任说明谁对决定、内容和结果负责；消息链路说明谁通知谁、谁管理 GitHub。两者分别记录，转发不改变原有责任。角色描述不代表当前已经连接了对应服务。模型名称、客户端名称、GitHub 用户名和权限分别记录。
 
+## 现行模型配置
+
+本节落实 CEO 于 2026-12-12 作出的模型调整，替换后续运行原有的 `gpt-6.2-astra / max` 审查要求，并明确开发配置。实际生效状态和运行证据登记在[治理 Issue #2](https://github.com/azl0724/agent-company/issues/2)。
+
+dots 在原任务下一次实际启动时应用下表配置，接续已有线程和在途任务，并回读提供方或受控客户端的运行记录。实际支持情况可通过受支持的原接口启动及配置回执核实，模型目录用于辅助核对。配置生效需有新运行的实际证据，记录中写明任务、执行实例、输入提交、模型、推理模式及核验来源。历史运行和审查保留当时配置及对应版本。
+
+| 执行角色 | 模型 | 推理设置 | 本仓消息与回执 |
+|---|---|---|---|
+| Codex 开发 | `gpt-6.3-astra` | 中，固定推理等级 `medium` | `reasoning_mode="standard"`、`reasoning_effort="medium"` |
+| Astra 独立审查 | `gpt-6.3-astra` | 持续 | `reasoning_mode="persistent"`，省略 `reasoning_effort` |
+
+原连接器的原生 `thinking` 字段分别设置为 `medium` 与 `persistent`。若适配器使用 Responses API，开发传 `reasoning.effort="medium"`；持续审查传 `reasoning.experimental.persistent.deadline="24h"`、包含托管 `clock` 工具，并省略 `reasoning.effort`。`reasoning_mode` 是本仓用于校验和交接的字段，适配器须映射到所用客户端的原生设置。[模型文档](https://developers.openai.com/api/docs/models/gpt-6.3-astra) · [持续推理文档](https://developers.openai.com/api/docs/guides/persistent-reasoning)
+
+审查和开发使用各自独立的执行线程。dots 负责核对本次启动配置，Muse 保留回传中的实际配置、执行证据与受审版本。若指定配置不可用或无法核实，记录具体缺项并沿原任务恢复。
+
 ## 责任矩阵
 
 | 工作 | 总负责 | 执行与支持 | 验收依据 |
@@ -56,8 +71,7 @@ Codex 是开发总负责人，负责分解任务、安排工作区、检查输�
 
 ## Astra 独立审查
 
-- 模型：`gpt-6.2-astra`。
-- 推理等级：`max`。
+- 模型与持续推理设置按[现行模型配置](#现行模型配置)核对。
 - 任务类型：架构设计审查、代码审查和对修复的复审。
 - 输入：完整任务背景、验收标准、准确设计版本或 PR head SHA、相关代码与证据。
 - 架构审查的版本对象是指定提交中的设计文件；Issue 可编辑正文用于背景和定位，不替代设计文件快照。
@@ -65,7 +79,7 @@ Codex 是开发总负责人，负责分解任务、安排工作区、检查输�
 
 审查线程与实现线程分开。审查者不得审查并批准自己负责实现的同一变更。发现与结论由 Astra 负责，经 dots 回传 Muse 写入相应 Issue / PR，由开发负责人回应。Muse 保留受审版本、实际执行实例与原始结论，不以代理账号署名代替 Astra 的执行证据。
 
-指定模型不可用或推理等级无法核实时，返回阻塞；不得静默降级到其他模型或推理等级。普通 Codex 自动 Review 可提供补充意见，但不能自动充当指定 Astra / max 审查的证明。
+指定模型或持续模式的实际生效情况由运行证据核对。普通 Codex 自动 Review 可作为补充意见，正式审查需绑定本节规定的独立实例、实际配置与受审提交。
 
 ## 访问身份
 

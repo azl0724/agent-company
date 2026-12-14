@@ -7,9 +7,9 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from .model_policy import ModelPolicyError, configured_profile
+
 ROLES = frozenset({"ceo", "cto", "muse", "dots", "astra_review", "codex", "deepseek"})
-REVIEW_MODEL = "gpt-6.2-astra"
-REVIEW_EFFORT = "max"
 MAX_JSON_BYTES = 1_048_576
 
 
@@ -50,8 +50,11 @@ def validate_config(config: dict) -> dict:
         for actor in actors
     ):
         raise ConfigError("trusted_github_actors must contain explicit GitHub logins")
-    if config.get("review_model") != REVIEW_MODEL or config.get("review_reasoning_effort") != REVIEW_EFFORT:
-        raise ConfigError("Independent review requires gpt-6.2-astra with max reasoning; no fallback")
+    try:
+        for role in ("astra_review", "codex"):
+            configured_profile(config, role)
+    except ModelPolicyError as exc:
+        raise ConfigError(str(exc)) from exc
     limit = config.get("max_active_implementation_tasks")
     if type(limit) is not int or not 1 <= limit <= 3:
         raise ConfigError("max_active_implementation_tasks must be between 1 and 3")

@@ -50,5 +50,5 @@ body:
     attributes:
       value: |
         由配置白名单内的负责人单独评论 `/company develop` 派发开发，
-        或 `/company architecture` 请求 Astra 6.2 max 架构审查。
+        或 `/company architecture` 请求 Astra 独立架构审查，配置按[现行模型规则](https://github.com/azl0724/agent-company/blob/main/docs/roles.md#现行模型配置)核对。
         评论必须只有这一条命令。交接评论仅表示已记录，外部模型接入后才会执行。

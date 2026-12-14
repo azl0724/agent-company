@@ -17,6 +17,7 @@ from contextlib import contextmanager
 from typing import Any, Callable, Iterator
 from uuid import uuid4
 
+from .model_policy import PROFILE_FIELDS, profile_for
 from .protocol import ProtocolError, canonical_json, validate_message
 
 
@@ -49,46 +50,63 @@ def _repository(value: Any) -> str:
             "schema_version": 1, "message_id": "queue:repository:validation",
             "repository": value, "correlation_id": "queue:repository",
             "kind": "task.request", "source_role": "muse", "target_role": "dots",
-            "payload": {},
+            "payload": profile_for("codex"),
         })
     except ProtocolError as exc:
         raise StoreError("queue repository must be a valid owner/name") from exc
     return value.casefold()
 
 
-def _manual_review_event(value: dict[str, Any]) -> bool:
-    """Recognize the normalizer's stable manual-review identity, not a role claim."""
-    payload = value["payload"]
-    command = payload.get("command")
-    if (value["kind"] != "review.request" or value["source_role"] != "muse"
-            or value["target_role"] != "dots" or type(command) is not str
-            or command not in {"/company review", "/company architecture"}):
+def _github_replay(stored_body: str, incoming: dict[str, Any]) -> bool:
+    """Compare only normalized GitHub requests, never upgrade a stored envelope."""
+    payload = incoming["payload"]
+    repository = incoming["repository"]
+    review = incoming["kind"] == "review.request"
+    if (incoming["source_role"] != "muse" or incoming["target_role"] != "dots"
+            or incoming["kind"] not in {"task.request", "review.request"}
+            or payload.get("requested_role") != ("astra_review" if review else "codex")):
         return False
-    comment_id = payload.get("comment_id")
-    if type(comment_id) is not int or comment_id <= 0:
+    manual = "command" in payload
+    if manual:
+        command = payload["command"]
+        comment_id = payload.get("comment_id")
+        expected = "/company develop"
+        if review:
+            expected = "/company architecture" if payload["review_type"] == "architecture" else "/company review"
+        if command != expected or type(comment_id) is not int or comment_id <= 0:
+            return False
+        identity = f"github:{repository}:comment:{comment_id}:{command.split()[-1]}"
+    else:
+        number = payload.get("pr_number")
+        if (not review or payload["review_type"] != "code" or "comment_id" in payload
+                or number is None or number != payload.get("issue_number")):
+            return False
+        identity = f"github:{repository}:pr:{number}:review:code:{payload['head_sha']}"
+    digest = hashlib.sha256(identity.encode()).hexdigest()
+    if incoming["message_id"] != "gh-" + digest or incoming.get("causation_id") != "github-request:" + digest:
         return False
-    review_type = "architecture" if command == "/company architecture" else "code"
-    identity = f"github:{value['repository']}:comment:{comment_id}:{command.split()[-1]}"
-    digest = hashlib.sha256(identity.encode("utf-8")).hexdigest()
-    return (value["message_id"] == "gh-" + digest
-            and value.get("causation_id") == "github-request:" + digest
-            and payload.get("review_type") == review_type)
 
-
-def _manual_review_replay(stored_body: str, incoming: dict[str, Any]) -> bool:
-    if not _manual_review_event(incoming):
-        return False
     try:
-        original = validate_message(json.loads(stored_body))
+        original = json.loads(stored_body)
+        if type(original) is not dict or type(original.get("payload")) is not dict:
+            return False
+        original_json = canonical_json(original)
+        comparison = dict(incoming, payload=dict(payload))
+        if manual and review:
+            # The first authenticated delivery pinned the SHA, even across upgrades.
+            comparison["payload"]["head_sha"] = original["payload"].get("head_sha")
+            validate_message(comparison)
+            if canonical_json(comparison) == original_json:
+                return True
+        # Only the exact previous GitHub format qualifies. All other fields,
+        # including JSON types and the automatic PR head, must match verbatim.
+        for key in PROFILE_FIELDS:
+            comparison["payload"].pop(key, None)
+        if review:
+            comparison["payload"].update(model="gpt-6.2-astra", reasoning_effort="max")
+        return canonical_json(comparison) == original_json
     except (ValueError, RecursionError):
         return False
-    if not _manual_review_event(original):
-        return False
-    # Compare serialized JSON so boolean/integer changes cannot compare equal.
-    # This is a temporary comparison copy; the original body is never updated.
-    comparison = dict(incoming)
-    comparison["payload"] = dict(incoming["payload"], head_sha=original["payload"]["head_sha"])
-    return canonical_json(comparison) == canonical_json(original)
 
 
 class SQLiteStore:
@@ -217,19 +235,29 @@ class SQLiteStore:
 
     def put(self, message: dict[str, Any]) -> bool:
         """Enqueue an immutable message; any changed body under its ID conflicts."""
-        return self._put(message, allow_manual_review_replay=False)
+        return self._put(message, allow_github_replay=False)
 
     def put_github_event(self, message: dict[str, Any]) -> bool:
         """Enqueue an authenticated, normalized GitHub event.
 
         The caller must verify the transport and use the GitHub normalizer.
-        For one manual review comment, keep its first complete envelope even
-        when a later delivery refreshes head_sha. All other changed fields and
-        all non-manual messages retain the strict immutable-ID rule of put().
+        Keep the first manual review SHA and recognize the preceding GitHub
+        profile format on replay. Neither exception changes the stored row.
         """
-        return self._put(message, allow_manual_review_replay=True)
+        return self._put(message, allow_github_replay=True)
 
-    def _put(self, message: dict[str, Any], *, allow_manual_review_replay: bool) -> bool:
+    def put_github_batch(self, messages: list[dict[str, Any]]) -> tuple[int, list[str]]:
+        """Process a prevalidated GitHub batch, reporting each immutable-ID conflict."""
+        added = 0
+        conflicts = []
+        for message in messages:
+            try:
+                added += self.put_github_event(message)
+            except DuplicateMessageConflict:
+                conflicts.append(message["message_id"])
+        return added, conflicts
+
+    def _put(self, message: dict[str, Any], *, allow_github_replay: bool) -> bool:
         value = validate_message(message)
         body = canonical_json(value)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
@@ -239,7 +267,7 @@ class SQLiteStore:
             existing = self.conn.execute("SELECT body FROM messages WHERE message_id = ?", (value["message_id"],)).fetchone()
             if existing is not None:
                 if existing["body"] != body:
-                    if not allow_manual_review_replay or not _manual_review_replay(existing["body"], value):
+                    if not allow_github_replay or not _github_replay(existing["body"], value):
                         raise DuplicateMessageConflict("message_id already exists with different content")
                 return False
             self.conn.execute(
@@ -322,16 +350,18 @@ class SQLiteStore:
                     worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
             """, (state, now + delay, max_attempts, error, now, message_id))
 
-    def block(self, message_id: str, worker_id: str, reason: str, *, lease_token: str) -> None:
+    def block(self, message_id: str, worker_id: str, reason: str, *, lease_token: str,
+              receipt: dict[str, Any] | None = None) -> None:
+        encoded = canonical_json(receipt, max_bytes=65_536) if receipt is not None else None
         reason = _text(reason, "reason", 4_000)
         with self._transaction():
             self._check_repository_locked()
             now = self._now()
             self._owned(message_id, worker_id, lease_token, now)
             self.conn.execute("""
-                UPDATE messages SET state='blocked', last_error=?, worker_id=NULL,
+                UPDATE messages SET state='blocked', receipt=?, last_error=?, worker_id=NULL,
                     lease_token=NULL, lease_until=NULL, updated_at=? WHERE message_id=?
-            """, (reason, now, message_id))
+            """, (encoded, reason, now, message_id))
 
     def requeue(self, message_id: str) -> None:
         """Explicit operator retry after fixing a dead/blocked delivery cause."""
@@ -339,9 +369,11 @@ class SQLiteStore:
         with self._transaction():
             self._check_repository_locked()
             now = self._now()
-            row = self.conn.execute("SELECT state FROM messages WHERE message_id=?", (message_id,)).fetchone()
+            row = self.conn.execute("SELECT state, receipt FROM messages WHERE message_id=?", (message_id,)).fetchone()
             if row is None or row["state"] not in {"blocked", "dead"}:
                 raise StoreError("only blocked/dead messages can be explicitly requeued")
+            if row["receipt"] is not None:
+                raise StoreError("External acceptance recorded; reconcile the original task instead of retrying")
             self.conn.execute("""
                 UPDATE messages SET state='queued', attempts=0, available_at=?, last_error=NULL,
                     receipt=NULL, worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=?

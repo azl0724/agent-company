@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 
-from .adapters import AdapterError, AdapterUnavailable, deliver
+from .adapters import AcceptedReceiptError, AdapterError, AdapterUnavailable, deliver
 from .protocol import ProtocolError, validate_message
 
 
@@ -36,6 +36,10 @@ def work_once(store, config: dict, *, execute: bool = False, worker_id: str | No
         store.ack(mid, worker_id, {**receipt, "lease_token": token})
         return {"message_id": mid, "state": "delivered", "receipt": receipt,
                 "task_completed": False, "note": "Delivery receipt is not task or review acceptance"}
+    except AcceptedReceiptError as exc:
+        store.block(mid, worker_id, str(exc), lease_token=token, receipt=exc.receipt)
+        return {"message_id": mid, "state": "blocked", "reason": str(exc),
+                "receipt": exc.receipt, "task_completed": False}
     except AdapterUnavailable as exc:
         store.block(mid, worker_id, str(exc), lease_token=token)
         return {"message_id": mid, "state": "blocked", "reason": str(exc)}
