@@ -439,6 +439,47 @@ class SQLiteStore:
                 WHERE message_id=?
             """, (now, now, message_id))
 
+    def retain_dispatch_receipt(self, message_id: str, dispatch_id: str,
+                                receipt: dict[str, Any], reason: str) -> dict[str, Any]:
+        """Preserve an acceptance after lease loss without acknowledging success.
+
+        The original dispatch ID, rather than an unexpired worker lease, fences
+        this evidence-only write. It cannot attach an old receipt to a released
+        or newer attempt, replace the first receipt, or mark delivery complete.
+        Database failures propagate; a receipt is reported only after commit.
+        """
+        from .adapters import AcceptedReceiptError, AdapterError, validate_receipt
+
+        _text(message_id, "message_id")
+        _text(dispatch_id, "dispatch_id")
+        reason = _text(reason, "reason", 4_000)
+        with self._transaction():
+            self._check_repository_locked()
+            now = self._now()
+            row = self.conn.execute("SELECT * FROM messages WHERE message_id=?", (message_id,)).fetchone()
+            if (row is None or row["dispatch_id"] != dispatch_id
+                    or row["state"] not in {"leased", "blocked"}):
+                raise StoreError("Receipt does not belong to the current unresolved dispatch")
+            try:
+                metadata = validate_receipt(json.loads(row["body"]), receipt)
+            except AcceptedReceiptError as exc:
+                metadata = exc.receipt
+            except AdapterError as exc:
+                raise StoreError(str(exc)) from exc
+            encoded = canonical_json(metadata, max_bytes=65_536)
+            # Keep the first accepted external reference and its original reason.
+            retained = json.loads(row["receipt"]) if row["receipt"] is not None else metadata
+            retained_reason = row["last_error"] if row["receipt"] is not None else reason
+            changed = self.conn.execute("""
+                UPDATE messages SET state='blocked', receipt=COALESCE(receipt,?),
+                    last_error=?, worker_id=NULL, lease_token=NULL, lease_until=NULL, updated_at=?
+                WHERE message_id=? AND dispatch_id=? AND state IN ('leased','blocked')
+            """, (encoded, retained_reason, now, message_id, dispatch_id))
+            if changed.rowcount != 1:
+                raise StoreError("Dispatch changed before its receipt could be retained")
+        return {"message_id": message_id, "dispatch_id": dispatch_id, "state": "blocked",
+                "receipt": retained, "task_completed": False, "reason": retained_reason}
+
     def reconcile(self, message_id: str, dispatch_id: str, *, evidence: str,
                   receipt: dict[str, Any] | None = None, not_sent: bool = False,
                   prior_call_ended: bool = False) -> dict[str, Any]:

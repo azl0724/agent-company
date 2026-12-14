@@ -106,6 +106,8 @@ python3 -m agent_company doctor --config company.local.json
 
 命令桥和 HTTP 桥仍限制原始响应最多 1 MiB。响应成功解码为单个 JSON 对象，且上述三项受理凭证可核对并安全保存时，即使其余字段违反回执 JSON 约束（例如附加整数超出有符号 64 位范围或单个字符串超过 65,536 字符），也会保留这三项凭证并进入 `blocked` 等待对账，禁止自动重发和显式 `retry`。桥接进程已经开始后，原始响应超限、无法解码或受理凭证无效均为**送达未知**，进入 `blocked` 并保留派发标识；不能推断外部未执行。即使桥接超时、非零退出或 stderr 超限，只要 stdout 完整、未超限且可解码出可核对的受理凭证，仍保存筛选后的首回执并保持 `blocked`，不把异常退出转为成功。stdout 自身超限时不把截断前缀认作完整回执。
 
+命令桥的完整 stdout 必须实际读到正常 EOF，且没有读取异常或超限；读线程退出不等于 EOF。即使已读前缀能解析为 JSON，后续读取失败时仍不保存该前缀为受理凭证。stderr 读取失败或未读到 EOF 也不能记为投递成功，但独立完整的 stdout 受理凭证仍按上述规则保留为 `blocked`。
+
 适配脚本还应保持以下语义：
 
 - 保存消息和任务关联标识，支持查询或去重；
@@ -134,6 +136,8 @@ python3 -m agent_company doctor --config company.local.json
 ```
 
 适配器 POST 消息 JSON，并带 `Idempotency-Key`，值为消息 ID。认证值从命名环境变量读取；`bearer_env` 与命令适配器使用相同的凭据边界，拒绝其他角色的 `AGENT_COMPANY_INGEST_TOKEN_*` 和 `AGENT_COMPANY_WEBHOOK_SECRET`。远端服务要求 HTTPS 和 Bearer 配置；本机回环地址可用 HTTP。服务返回与命令适配器相同的 JSON 回执。代码不跟随 HTTP 重定向，避免将认证信息转发到其他地址。
+
+HTTP 传输先确认消息完整，再把正文交给回执验证器：实际字节数须符合 `Content-Length`，分块传输须正常结束；缺字节但仍能解析的 JSON 不构成回执。HTTP 503 等错误状态如果携带完整、未超限且匹配原消息的受理回执，只保存核验后的最小凭证并保持 `blocked`；不公开原始错误正文，也不把错误状态转为成功。不完整或不匹配的错误响应只保留原派发标识待对账。
 
 `timeout_seconds` 是整次 HTTP 投递的总时限，最多 300 秒，涵盖连接与读取；超时后强制终止传输进程，不依赖每次 socket 读取分别计时。
 
@@ -189,6 +193,8 @@ python3 -m agent_company work --config company.local.json --execute
 worker 在调用适配器之前，用独立 SQLite 事务保存 `dispatch_id` 和 `dispatch_started_at`；事务失败时不会调用桥接。`message_id` 仍是完整消息中的接收方查询键，也是 HTTP 的 `Idempotency-Key`；`dispatch_id` 是本次本地租约对应的派发标识，用于对账时防止旧结论解锁新尝试。请求头存在不代表提供方已实现去重。
 
 没有派发标记的租约过期可恢复排队；已有标记的租约过期只能转为 `blocked`。因此在外部副作用之后、SQLite 回执落盘之前中断，也不会重新调用桥接。`status` 展示原消息、派发标识和保留的回执；`retry` 拒绝仍有派发标记或受理回执的记录。`reconciliation` 是最近一次操作者对账记录，包含其对应的 `dispatch_id`。新尝试保留这份历史，但 `reconciliation_current=false`；不能将旧结论当作本次派发结果。
+
+若可靠受理回执到达时租约已过期，或另一连接已将该租约回收，worker 会按原 `message_id` 与 `dispatch_id` 在独立事务中保存首回执，结果仍为 `blocked`。该路径不授予旧 worker 成功确认权，不覆盖已有首回执，也不会把旧回执写入新的派发尝试。实际 SQLite 落盘失败仍作为失败返回，不能宣称证据已经保存。
 
 先沿原连接按 `message_id`、原任务/线程引用和运行记录核对接收方，不创建重复任务。有两种恢复路径，二者都只写本地记录，不调用桥接：
 

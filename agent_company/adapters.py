@@ -138,27 +138,42 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
     output = bytearray()
     exceeded = threading.Event()
     stdout_exceeded = threading.Event()
+    read_failed = threading.Event()
+    stdout_eof = threading.Event()
+    stderr_eof = threading.Event()
 
-    def drain(stream, retain=False):
+    def drain(stream, eof, retain=False):
         size = 0
-        while True:
-            chunk = stream.read(8192)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > MAX_JSON_BYTES:
-                exceeded.set()
+        try:
+            while True:
+                chunk = stream.read(8192)
+                if chunk == b"":
+                    eof.set()
+                    break
+                if not isinstance(chunk, bytes):
+                    raise OSError("Bridge pipe did not return bytes")
+                size += len(chunk)
+                if size > MAX_JSON_BYTES:
+                    exceeded.set()
+                    if retain:
+                        stdout_exceeded.set()
+                    _terminate(process)
+                    break
                 if retain:
-                    stdout_exceeded.set()
+                    output.extend(chunk)
+        except Exception:
+            # Thread termination is not EOF. Never decode a prefix left by a
+            # read error, even if it happens to form a complete JSON object.
+            read_failed.set()
+            try:
                 _terminate(process)
-                break
-            if retain:
-                output.extend(chunk)
+            except OSError:
+                pass
 
     assert process.stdout is not None and process.stderr is not None and process.stdin is not None
     readers = [
-        threading.Thread(target=drain, args=(process.stdout, True), daemon=True),
-        threading.Thread(target=drain, args=(process.stderr,), daemon=True),
+        threading.Thread(target=drain, args=(process.stdout, stdout_eof, True), daemon=True),
+        threading.Thread(target=drain, args=(process.stderr, stderr_eof), daemon=True),
     ]
     for reader in readers:
         reader.start()
@@ -191,18 +206,27 @@ def _run_process(argv: list[str], cwd: Path, timeout: float, encoded: bytes, env
             for reader in readers:
                 reader.join(timeout=1)
         writer.join(timeout=1)
-        for stream in (process.stdout, process.stderr):
-            stream.close()
-    # An oversized stdout prefix is not a complete bounded receipt. A stderr
-    # overflow, however, must not discard a separate complete stdout receipt.
-    receipt_bytes = None if stdout_exceeded.is_set() else bytes(output)
+        for stream, reader in zip((process.stdout, process.stderr), readers):
+            # Closing a buffered pipe while another thread owns its read lock
+            # can wait indefinitely. An unfinished reader is already unknown.
+            if not reader.is_alive():
+                try:
+                    stream.close()
+                except (OSError, ValueError):
+                    read_failed.set()
+    # All exits require a bounded stdout with observed EOF. Neither a read
+    # error nor an oversized prefix can provide a trustworthy complete receipt.
+    receipt_bytes = (bytes(output) if stdout_eof.is_set() and not stdout_exceeded.is_set()
+                     else None)
     if timed_out:
         raise _uncertain("Configured bridge exceeded its delivery timeout", receipt_bytes)
     if exceeded.is_set():
         raise _uncertain("Configured bridge exceeded its output limit", receipt_bytes)
+    if read_failed.is_set() or not stdout_eof.is_set() or not stderr_eof.is_set():
+        raise _uncertain("Configured bridge output did not reach a clean EOF", receipt_bytes)
     if process.returncode:
-        raise _uncertain(f"Configured bridge exited unsuccessfully ({process.returncode})", bytes(output))
-    return _decode(bytes(output))
+        raise _uncertain(f"Configured bridge exited unsuccessfully ({process.returncode})", receipt_bytes)
+    return _decode(receipt_bytes)
 
 
 def _command(adapter: dict, message: dict, base_dir: Path) -> dict:

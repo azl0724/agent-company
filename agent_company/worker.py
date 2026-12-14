@@ -6,6 +6,7 @@ import uuid
 
 from .adapters import AcceptedReceiptError, AdapterError, AdapterNotSent, AdapterUnavailable, deliver
 from .protocol import ProtocolError, validate_message
+from .store import StoreError
 
 
 def work_once(store, config: dict, *, execute: bool = False, worker_id: str | None = None, base_dir=".") -> dict:
@@ -36,11 +37,20 @@ def work_once(store, config: dict, *, execute: bool = False, worker_id: str | No
         # A lost response or a crash after this point requires reconciliation.
         dispatch_id = store.begin_dispatch(mid, worker_id, lease_token=token)
         receipt = deliver(message, config["adapters"][message["target_role"]], base_dir)
-        store.ack(mid, worker_id, {**receipt, "lease_token": token})
+        try:
+            store.ack(mid, worker_id, {**receipt, "lease_token": token})
+        except StoreError:
+            return store.retain_dispatch_receipt(
+                mid, dispatch_id, receipt,
+                "Acceptance retained after lease ownership ended; reconcile the original dispatch",
+            )
         return {"message_id": mid, "state": "delivered", "receipt": receipt,
                 "task_completed": False, "note": "Delivery receipt is not task or review acceptance"}
     except AcceptedReceiptError as exc:
-        store.block(mid, worker_id, str(exc), lease_token=token, receipt=exc.receipt)
+        try:
+            store.block(mid, worker_id, str(exc), lease_token=token, receipt=exc.receipt)
+        except StoreError:
+            return store.retain_dispatch_receipt(mid, dispatch_id, exc.receipt, str(exc))
         return {"message_id": mid, "state": "blocked", "reason": str(exc),
                 "receipt": exc.receipt, "task_completed": False}
     except AdapterUnavailable as exc:
