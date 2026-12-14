@@ -137,7 +137,7 @@ python3 -m agent_company doctor --config company.local.json
 
 适配器 POST 消息 JSON，并带 `Idempotency-Key`，值为消息 ID。认证值从命名环境变量读取；`bearer_env` 与命令适配器使用相同的凭据边界，拒绝其他角色的 `AGENT_COMPANY_INGEST_TOKEN_*` 和 `AGENT_COMPANY_WEBHOOK_SECRET`。远端服务要求 HTTPS 和 Bearer 配置；本机回环地址可用 HTTP。服务返回与命令适配器相同的 JSON 回执。代码不跟随 HTTP 重定向，避免将认证信息转发到其他地址。
 
-HTTP 传输先确认消息完整，再把正文交给回执验证器：实际字节数须符合 `Content-Length`，分块传输须正常结束；缺字节但仍能解析的 JSON 不构成回执。HTTP 503 等错误状态如果携带完整、未超限且匹配原消息的受理回执，只保存核验后的最小凭证并保持 `blocked`；不公开原始错误正文，也不把错误状态转为成功。不完整或不匹配的错误响应只保留原派发标识待对账。
+HTTP 传输先确认消息完整，再把正文交给回执验证器：实际字节数须符合 `Content-Length`；分块正文逐项检查纯十六进制长度、合法扩展、长度行 CRLF、精确长度的数据及其 CRLF、零块和完整 trailer 结束空行。合法 token/quoted-string 扩展允许存在但不解释其业务含义。整个框架完成前不输出任何正文，缺字节或分隔符非法但仍能解析的 JSON 不构成回执。解码正文总量仍限 1 MiB，每条框架行最多 65,536 字节，trailer 最多 100 个字段。HTTP 503 等错误状态如果携带完整、未超限且匹配原消息的受理回执，只保存核验后的最小凭证并保持 `blocked`；不公开原始错误正文，也不把错误状态转为成功。不完整或不匹配的错误响应只保留原派发标识待对账。
 
 `timeout_seconds` 是整次 HTTP 投递的总时限，最多 300 秒，涵盖连接与读取；超时后强制终止传输进程，不依赖每次 socket 读取分别计时。
 

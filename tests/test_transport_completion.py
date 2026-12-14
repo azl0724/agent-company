@@ -138,6 +138,8 @@ def receiver(body, *, status=200, length_delta=0, chunked=None):
                     wire += b"0\r\nX-Trace: synthetic\r\n"
                 elif chunked == "complete-trailer":
                     wire += b"0\r\nX-Trace: synthetic\r\n\r\n"
+                if isinstance(chunked, bytes):
+                    wire = chunked
             self.end_headers()
             self.wfile.write(wire)
             self.wfile.flush()

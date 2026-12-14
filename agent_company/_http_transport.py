@@ -7,6 +7,7 @@ from an installed wheel, without importing code from a bridge's working director
 from http.client import HTTPException
 import json
 import os
+import re
 import sys
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -14,6 +15,13 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 MAX_BYTES = 1_048_576
 MAX_TRAILER_LINE = 65_536
 MAX_TRAILER_FIELDS = 100
+_TOKEN = rb"[!#$%&'*+\-.^_\x60|~0-9A-Za-z]+"
+_QUOTED = rb'"(?:[\t\x20-\x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\t\x20-\x7e\x80-\xff])*"'
+_CHUNK_HEADER = re.compile(
+    rb"([0-9A-Fa-f]+)(?:[ \t]*;[ \t]*" + _TOKEN
+    + rb"(?:[ \t]*=[ \t]*(?:" + _TOKEN + rb"|" + _QUOTED + rb"))?)*"
+)
+_TRAILER_FIELD = re.compile(_TOKEN + rb":[\t\x20-\x7e\x80-\xff]*")
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -21,40 +29,79 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def framing_line(stream):
+    """Read one bounded framing line, including its required CRLF."""
+    line = stream.readline(MAX_TRAILER_LINE + 1)
+    if len(line) > MAX_TRAILER_LINE or not line.endswith(b"\r\n"):
+        raise HTTPException("Incomplete or oversized chunk framing line")
+    return line[:-2]
+
+
 def complete_trailer(stream):
-    """Require the final CRLF; EOF alone does not complete chunked framing."""
     for _ in range(MAX_TRAILER_FIELDS + 1):
-        line = stream.readline(MAX_TRAILER_LINE + 1)
-        if len(line) > MAX_TRAILER_LINE or not line.endswith(b"\r\n"):
-            raise HTTPException("Incomplete or oversized chunk trailer")
-        if line == b"\r\n":
+        line = framing_line(stream)
+        if not line:
             return
+        if _TRAILER_FIELD.fullmatch(line) is None:
+            raise HTTPException("Invalid chunk trailer field")
     raise HTTPException("Too many chunk trailer fields")
+
+
+def exact_bytes(stream, count):
+    result = bytearray()
+    while len(result) < count:
+        part = stream.read(count - len(result))
+        if not part:
+            raise HTTPException("Incomplete chunk data")
+        result.extend(part)
+    return bytes(result)
+
+
+def complete_chunked(stream):
+    """Release no decoded body until every chunk and its framing are valid."""
+    if stream is None:
+        raise HTTPException("Missing chunked response stream")
+    body = bytearray()
+    while True:
+        header = _CHUNK_HEADER.fullmatch(framing_line(stream))
+        if header is None:
+            raise HTTPException("Invalid chunk size or extension")
+        size = int(header.group(1), 16)
+        if size > MAX_BYTES - len(body):
+            raise HTTPException("Oversized response")
+        if size == 0:
+            complete_trailer(stream)
+            return bytes(body)
+        part = exact_bytes(stream, size)
+        if exact_bytes(stream, 2) != b"\r\n":
+            raise HTTPException("Invalid chunk data terminator")
+        body.extend(part)
 
 
 def complete_body(response):
     """Read a bounded, complete HTTP message before releasing any body bytes."""
-    # HTTPError wraps the same HTTPResponse. Its default trailer reader accepts
-    # EOF before the terminating empty line; override only that per-response hook.
+    # urllib still handles the HTTP status, headers, connection and TLS.
+    # Only chunked payload framing bypasses HTTPResponse's permissive decoder.
     framed = response.fp if isinstance(response, HTTPError) else response
-    if framed.chunked:
-        framed._read_and_discard_trailer = lambda: complete_trailer(framed.fp)
     declared = response.headers.get("Content-Length")
     expected = None
     if declared is not None:
         expected = int(declared)
         if expected < 0 or expected > MAX_BYTES:
             raise ValueError("Invalid or oversized response length")
-    body = bytearray()
-    while True:
-        chunk = response.read(min(65_536, MAX_BYTES + 1 - len(body)))
-        if not chunk:
-            break
-        body.extend(chunk)
-        if len(body) > MAX_BYTES:
-            raise ValueError("Oversized response")
+    if framed.chunked:
+        body = complete_chunked(framed.fp)
+    else:
+        body = bytearray()
+        while True:
+            chunk = response.read(min(65_536, MAX_BYTES + 1 - len(body)))
+            if not chunk:
+                break
+            body.extend(chunk)
+            if len(body) > MAX_BYTES:
+                raise ValueError("Oversized response")
     # HTTPResponse.read(amount) deliberately tolerates early EOF for a fixed
-    # Content-Length. Chunk framing errors raise HTTPException instead.
+    # Content-Length. Chunked framing is fully verified by complete_chunked.
     if expected is not None and len(body) != expected:
         raise ValueError("Incomplete HTTP message")
     return bytes(body)
